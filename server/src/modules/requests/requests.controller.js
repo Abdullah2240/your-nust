@@ -172,8 +172,9 @@ export async function requestContact(req, res) {
   if (isRequester && request.targetType === 'lostfound') {
     const target = await getTarget('lostfound', request.targetId);
     const method = target?.get?.('contactMethod') ?? target?.contactMethod;
+    // Phone is shared ONLY when the poster chose phone. Anything else (email, unknown, item deleted) hides it.
     if (method === 'phone' && contact.phone) delete contact.email;
-    else if (method === 'email') delete contact.phone;
+    else delete contact.phone;
   }
   ok(res, { contact });
 }

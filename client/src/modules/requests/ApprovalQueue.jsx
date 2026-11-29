@@ -19,14 +19,24 @@ export default function ApprovalQueue({ title, endpoint, emptyText, renderBody }
   const [busy, setBusy] = useState(false);
   const { data, error: loadError, loading, reload } = useApi(() => api.get(`${endpoint}/admin/pending`, { page }), [endpoint, page]);
 
+  const openReject = (item) => {
+    setReason('');
+    setError(null);
+    setRejecting(item);
+  };
+  const closeReject = () => {
+    setRejecting(null);
+    setReason('');
+    setError(null);
+  };
+
   const decide = async (item, decision, why) => {
     setBusy(true);
     setError(null);
     try {
       await api.patch(`${endpoint}/${item.id}/approval`, { decision, reason: why });
       toast(decision === 'approved' ? 'Approved. The owner has been notified.' : 'Rejected. The owner has been notified.');
-      setRejecting(null);
-      setReason('');
+      closeReject();
       reload();
     } catch (err) {
       setError(err);
@@ -52,7 +62,7 @@ export default function ApprovalQueue({ title, endpoint, emptyText, renderBody }
                   Posted by {item.owner?.name} ({item.owner?.department}) · <span className="mono">{formatRelative(item.createdAt)}</span>
                 </span>
                 <div className="actions">
-                  <Button variant="tertiary" disabled={busy} onClick={() => { setRejecting(item); setError(null); }}>Reject</Button>
+                  <Button variant="tertiary" disabled={busy} onClick={() => openReject(item)}>Reject</Button>
                   <Button variant="secondary" disabled={busy} onClick={() => decide(item, 'approved')}>Approve</Button>
                 </div>
               </div>
@@ -63,11 +73,11 @@ export default function ApprovalQueue({ title, endpoint, emptyText, renderBody }
       )}
       <Modal
         open={!!rejecting}
-        onClose={() => setRejecting(null)}
+        onClose={closeReject}
         title="Why is this not approved?"
         footer={
           <>
-            <Button variant="tertiary" onClick={() => setRejecting(null)}>Cancel</Button>
+            <Button variant="tertiary" onClick={closeReject}>Cancel</Button>
             <Button variant="primary" disabled={busy} onClick={() => decide(rejecting, 'rejected', reason)}>Send rejection</Button>
           </>
         }

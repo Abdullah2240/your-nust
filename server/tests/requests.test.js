@@ -193,3 +193,67 @@ test('Lost & Found claims work through the same endpoints and respect the poster
     assert.equal((await ask(b, 'lostfound', id, { message: 'Is this still available?' })).status, 409);
   });
 });
+
+test('409 messages match the plan for full projects, full rides and closed posts', async () => {
+  const { project, ride, o, b, c } = await setup();
+  await Project.updateOne({ _id: project._id }, { currentMembers: 2, teamSize: 3 });
+  const r1 = await ask(b, 'project', project.id);
+  await o.patch(`/api/requests/${r1.body.data.id}`).send({ decision: 'approved' });
+  const full = await ask(c, 'project', project.id);
+  assert.equal(full.status, 409);
+  assert.equal(full.body.error.message, "This project's team is full.");
+
+  await Ride.updateOne({ _id: ride._id }, { seats: 0, status: 'Full' });
+  const fullRide = await ask(c, 'carpool', ride.id);
+  assert.equal(fullRide.status, 409);
+  assert.equal(fullRide.body.error.message, 'This ride is full.');
+
+  await Ride.updateOne({ _id: ride._id }, { seats: 1, status: 'Cancelled' });
+  const cancelled = await ask(c, 'carpool', ride.id);
+  assert.equal(cancelled.status, 409);
+  assert.equal(cancelled.body.error.message, 'This post is no longer accepting requests.');
+});
+
+test('Lost & Found: a claim cannot be accepted after the item is removed, resolved or deleted', async () => {
+  const owner = await createUser({ phone: '03001234567' });
+  const claimer = await createUser();
+  const o = await agentFor(owner);
+  const b = await agentFor(claimer);
+  const make = (extra = {}) => insertPost('LostItem', 'itemName', { owner: owner._id, itemName: 'Blue bottle', contactMethod: 'email', status: 'Open', ...extra });
+  const claim = async (id) => (await ask(b, 'lostfound', id, { message: 'I lost it near the library.' })).body.data.id;
+
+  for (const change of [{ isRemoved: true }, { status: 'Resolved' }, 'delete']) {
+    const id = await make();
+    const reqId = await claim(id);
+    const Model = mongoose.models.LostItem;
+    if (change === 'delete') await Model.collection.deleteOne({ _id: id });
+    else await Model.collection.updateOne({ _id: id }, { $set: change });
+    const res = await o.patch(`/api/requests/${reqId}`).send({ decision: 'approved' });
+    assert.equal(res.status, 409, JSON.stringify(change));
+    assert.equal((await InterestRequest.findById(reqId)).status, 'pending');
+  }
+});
+
+test('Lost & Found: the owner phone is never shared unless the poster chose phone', async () => {
+  const owner = await createUser({ phone: '03001234567' });
+  const claimer = await createUser();
+  const o = await agentFor(owner);
+  const b = await agentFor(claimer);
+  const Model = () => mongoose.models.LostItem;
+
+  for (const [method, expectPhone] of [['email', false], ['phone', true]]) {
+    const id = await insertPost('LostItem', 'itemName', { owner: owner._id, itemName: `Item ${method}`, contactMethod: method, status: 'Open' });
+    const r = await ask(b, 'lostfound', id, { message: 'I lost it near the library.' });
+    await o.patch(`/api/requests/${r.body.data.id}`).send({ decision: 'approved' });
+    const contact = (await b.get(`/api/requests/${r.body.data.id}/contact`)).body.data.contact;
+    assert.equal(!!contact.phone, expectPhone, method);
+    assert.equal(!!contact.email, !expectPhone, method);
+
+    // Even if the item is deleted afterwards, the phone must stay hidden for an email poster
+    if (!expectPhone) {
+      await Model().collection.deleteOne({ _id: id });
+      const after = (await b.get(`/api/requests/${r.body.data.id}/contact`)).body.data.contact;
+      assert.equal(after.phone, undefined);
+    }
+  }
+});

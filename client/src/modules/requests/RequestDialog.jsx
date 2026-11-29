@@ -1,5 +1,5 @@
 // The "send a request" dialog used for projects and rides (and reusable for Lost & Found claims).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../lib/api.js';
 import Modal from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -11,6 +11,15 @@ export default function RequestDialog({ open, onClose, targetType, targetId, tit
   const [seats, setSeats] = useState('1');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  // A fresh dialog for each project or ride: never show the previous message.
+  useEffect(() => {
+    if (open) {
+      setMessage('');
+      setSeats('1');
+      setError(null);
+    }
+  }, [open, targetId]);
 
   const close = () => {
     setError(null);

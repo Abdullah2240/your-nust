@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor } from './helpers.js';
 import { Ride } from '../src/modules/carpool/ride.model.js';
 import { Notification } from '../src/modules/notifications/notification.model.js';
+import { InterestRequest } from '../src/modules/requests/request.model.js';
 
 before(startTestDb);
 after(stopTestDb);
@@ -114,4 +115,37 @@ test('/mine returns my rides in every state', async () => {
   await makeRide(owner, { approval: 'pending', frequency: 'recurring', days: ['Mon'], time: '08:00' });
   await makeRide(await createUser());
   assert.equal((await (await agentFor(owner)).get('/api/carpool/mine')).body.data.total, 2);
+});
+
+test('owner can mark an offer Full (seats become 0); reopening needs seats', async () => {
+  const owner = await createUser();
+  const ride = await makeRide(owner, { seats: 2 });
+  const a = await agentFor(owner);
+  const full = await a.patch(`/api/carpool/${ride.id}`).send({ status: 'Full' });
+  assert.equal(full.status, 200);
+  assert.equal(full.body.data.status, 'Full');
+  assert.equal(full.body.data.seats, 0);
+  const reopen = await a.patch(`/api/carpool/${ride.id}`).send({ status: 'Active' });
+  assert.equal(reopen.status, 400);
+  assert.ok(reopen.body.error.fields.seats);
+  const back = await a.patch(`/api/carpool/${ride.id}`).send({ status: 'Active', seats: 2 });
+  assert.equal(back.body.data.status, 'Active');
+  assert.equal(back.body.data.seats, 2);
+  // Editing only the notes never touches seats or status
+  const notes = await a.patch(`/api/carpool/${ride.id}`).send({ notes: 'Meet at Gate 1' });
+  assert.equal(notes.body.data.seats, 2);
+  assert.equal(notes.body.data.status, 'Active');
+});
+
+test('cancelling or completing a ride notifies riders whose requests were accepted', async () => {
+  const owner = await createUser();
+  const rider = await createUser();
+  const pendingRider = await createUser();
+  const ride = await makeRide(owner);
+  await InterestRequest.create({ targetType: 'carpool', targetId: ride._id, requester: rider._id, owner: owner._id, message: 'Please take me along.', status: 'approved' });
+  await InterestRequest.create({ targetType: 'carpool', targetId: ride._id, requester: pendingRider._id, owner: owner._id, message: 'Please take me along.', status: 'pending' });
+  const res = await (await agentFor(owner)).patch(`/api/carpool/${ride.id}`).send({ status: 'Cancelled' });
+  assert.equal(res.status, 200);
+  assert.equal(await Notification.countDocuments({ user: rider._id, type: 'status_update' }), 1);
+  assert.equal(await Notification.countDocuments({ user: pendingRider._id, type: 'status_update' }), 0);
 });

@@ -99,6 +99,11 @@ function RequestRow({ item, side, onChanged }) {
 export default function MyRequests() {
   const [params, setParams] = useSearchParams();
   const side = params.get('tab') === 'sent' ? 'sent' : 'incoming';
+  // Keyed by tab, so the status filter and page number start fresh whenever the tab changes.
+  return <RequestsView key={side} side={side} setParams={setParams} />;
+}
+
+function RequestsView({ side, setParams }) {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const path = side === 'incoming' ? '/requests/incoming' : '/requests/outgoing';
@@ -112,7 +117,7 @@ export default function MyRequests() {
           <Segmented
             label="Which requests"
             value={side}
-            onChange={(v) => { setParams({ tab: v }); setPage(1); }}
+            onChange={(v) => setParams({ tab: v })}
             options={[{ value: 'incoming', label: 'Incoming' }, { value: 'sent', label: 'Sent' }]}
           />
           <Select aria-label="Filter by status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} options={STATUS_OPTIONS} />

@@ -88,13 +88,27 @@ export async function updateRide(req, res) {
   }
 
   const { status, seats, notes } = req.body;
-  if (seats !== undefined) ride.seats = seats;
   if (notes !== undefined) ride.notes = notes;
-  if (status !== undefined) ride.status = status;
-  // Keep Active/Full in step with the seat count unless the owner is finishing or cancelling the ride.
-  if (ride.kind === 'offer' && !['Completed', 'Cancelled'].includes(ride.status)) {
-    if (ride.seats === 0) ride.status = 'Full';
-    else if (ride.status === 'Full') ride.status = 'Active';
+  if (seats !== undefined) ride.seats = seats;
+  if (ride.kind === 'offer') {
+    // For an offer, "Full" means no seats left, so the two always agree.
+    if (status === 'Full') {
+      ride.seats = 0;
+      ride.status = 'Full';
+    } else if (status === 'Active') {
+      if (ride.seats === 0) {
+        const message = 'Add at least one free seat before reopening this ride.';
+        throw new HttpError(400, 'VALIDATION', message, { status: message, seats: message });
+      }
+      ride.status = 'Active';
+    } else if (status) {
+      ride.status = status; // Completed or Cancelled
+    } else {
+      // The owner didn't send a status, so let the seat count decide.
+      ride.status = ride.seats === 0 ? 'Full' : 'Active';
+    }
+  } else if (status) {
+    ride.status = status;
   }
   await ride.save();
 

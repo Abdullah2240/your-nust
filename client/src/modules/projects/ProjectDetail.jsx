@@ -13,8 +13,13 @@ import { useApi } from '../requests/useApi.js';
 import '../requests/requests.css';
 import './projects.css';
 
+// Keyed by id so the previous project never stays on screen while the next one loads.
 export default function ProjectDetail() {
   const { id } = useParams();
+  return <ProjectDetailView key={id} id={id} />;
+}
+
+function ProjectDetailView({ id }) {
   const { user } = useAuth();
   const gate = useAuthGate();
   const toast = useToast();
@@ -62,7 +67,7 @@ export default function ProjectDetail() {
         <div className="rejection" style={{ marginTop: 20 }}>
           <div className="row between">
             <span><strong>Not approved:</strong> {p.rejectionReason}</span>
-            <Button as={Link} to={`/projects/${p.id}/edit`} variant="secondary">Edit and resubmit</Button>
+            {p.isMine && <Button as={Link} to={`/projects/${p.id}/edit`} variant="secondary">Edit and resubmit</Button>}
           </div>
         </div>
       )}

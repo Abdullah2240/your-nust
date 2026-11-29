@@ -14,8 +14,13 @@ import SafetyNotice from './SafetyNotice.jsx';
 import { seatText, whenText } from './rideText.js';
 import './carpool.css';
 
+// Keyed by id so the form state and loaded data reset whenever the URL points at a different ride.
 export default function RideDetail() {
   const { id } = useParams();
+  return <RideDetailView key={id} id={id} />;
+}
+
+function RideDetailView({ id }) {
   const { user } = useAuth();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -75,8 +80,8 @@ export default function RideDetail() {
         </div>
         <Chip>{r.kind === 'offer' ? 'Ride offered' : 'Ride needed'}</Chip>
         <div className="ride-facts">
-          <span><Icon name="clock" />{whenText(r)}</span>
-          <span><Icon name="seat" />{seatText(r)}</span>
+          <span className="mono"><Icon name="clock" />{whenText(r)}</span>
+          <span className="mono"><Icon name="seat" />{seatText(r)}</span>
           <span><Icon name="repeat" />{r.frequency === 'recurring' ? 'Recurring' : 'One-time'}</span>
         </div>
         {r.notes && <p style={{ whiteSpace: 'pre-wrap', fontSize: 16, lineHeight: '26px' }}>{r.notes}</p>}

@@ -52,7 +52,18 @@ export default function RideForm() {
     setFormError('');
     try {
       if (editing) {
-        await api.patch(`/carpool/${id}`, { seats: Number(form.seats), notes: form.notes, status: form.status });
+        // Send only what the owner actually changed. Seats and status can change while this form is open
+        // (a request gets accepted), so sending the values we loaded would undo that.
+        const body = {};
+        if (Number(form.seats) !== ride.seats) body.seats = Number(form.seats);
+        if (form.status !== ride.status) body.status = form.status;
+        if (form.notes !== (ride.notes || '')) body.notes = form.notes;
+        if (Object.keys(body).length === 0) {
+          toast('Nothing to change.');
+          navigate(`/carpool/${id}`);
+          return;
+        }
+        await api.patch(`/carpool/${id}`, body);
         toast('Ride updated.');
         navigate(`/carpool/${id}`);
       } else {

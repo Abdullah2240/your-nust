@@ -49,8 +49,8 @@ export default function MyRides() {
           </div>
           {r.approval === 'rejected' && <p className="rejection"><strong>Reason:</strong> {r.rejectionReason}</p>}
           <div className="ride-facts">
-            <span><Icon name="clock" />{whenText(r)}</span>
-            <span><Icon name="seat" />{seatText(r)}</span>
+            <span className="mono"><Icon name="clock" />{whenText(r)}</span>
+            <span className="mono"><Icon name="seat" />{seatText(r)}</span>
             <span><Icon name="repeat" />{r.frequency === 'recurring' ? 'Recurring' : 'One-time'}</span>
           </div>
           <div className="card-foot">

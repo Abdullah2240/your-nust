@@ -18,8 +18,8 @@ export default function RideApprovals() {
             <StatusDot status="pending" />
           </div>
           <div className="ride-facts" style={{ marginTop: 8 }}>
-            <span><Icon name="clock" />{whenText(r)}</span>
-            <span><Icon name="seat" />{seatText(r)}</span>
+            <span className="mono"><Icon name="clock" />{whenText(r)}</span>
+            <span className="mono"><Icon name="seat" />{seatText(r)}</span>
             <span><Icon name="repeat" />Recurring</span>
           </div>
           {r.notes && <p className="meta" style={{ marginTop: 8 }}>{r.notes}</p>}
