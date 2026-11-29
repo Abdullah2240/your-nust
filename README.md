@@ -85,10 +85,15 @@ client/src/styles/       design tokens and styles from the Assignment 2 prototyp
 
 While `npm run dev` is running, open **http://localhost:5173/dev/ui** to see every shared component.
 
+## Putting it online
+
+See [docs/DEPLOY.md](docs/DEPLOY.md). It covers a free Render web service plus free MongoDB Atlas, in about 20 minutes.
+
 ## Team workflow
 
 - Never push to `main`. Work on a branch such as `saniya/cafeterias-api`, then open a Pull Request.
 - Before opening a PR, run `git pull origin main`, `npm test` and `npm run build`. All three must pass.
+- GitHub runs the same tests and build automatically on every PR (the **CI** check). Don't merge a PR with a red ✗.
 - Only edit the folders your part owns. The three registry files (`server/src/modules/index.js`, `client/src/routes.jsx` and `client/src/modules/admin/adminTabs.jsx` / `profile/myPostsTabs.jsx`) are the exception: in those, you only uncomment your own lines.
 
 ## Troubleshooting
