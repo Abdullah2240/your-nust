@@ -30,4 +30,8 @@ export const env = {
   mailFrom: process.env.MAIL_FROM || 'Your NUST <no-reply@yournust.local>',
   serverRoot,
   uploadsDir: path.join(serverRoot, 'uploads'),
+  // Image storage. With S3_BUCKET empty, uploads stay on disk. AWS credentials come from the instance role.
+  s3Bucket: process.env.S3_BUCKET || '',
+  awsRegion: process.env.AWS_REGION || '',
+  assetBaseUrl: (process.env.ASSET_BASE_URL || '').replace(/\/+$/, ''),
 };
