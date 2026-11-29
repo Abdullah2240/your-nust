@@ -28,6 +28,13 @@ export function errorHandler(err, _req, res, _next) {
   } else if (err?.type === 'entity.parse.failed') {
     status = 400;
     error = { code: 'VALIDATION', message: 'Request body is not valid JSON.' };
+  } else if (err?.type === 'entity.too.large') {
+    status = 413;
+    error = { code: 'VALIDATION', message: 'That request is too large.' };
+  } else if (err?.status === 404 || err?.statusCode === 404) {
+    // e.g. express.static for a missing file under /uploads
+    status = 404;
+    error = { code: 'NOT_FOUND', message: 'Not found' };
   } else {
     console.error(err);
   }
