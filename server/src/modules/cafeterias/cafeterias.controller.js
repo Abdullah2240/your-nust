@@ -61,15 +61,17 @@ export async function listItems(req, res) {
 
 // GET /api/cafeterias/summary (public). One row per cafeteria, always C1..C4 in order.
 export async function summary(_req, res) {
-  const items = await MenuItem.find({ isAvailable: true });
+  const items = await MenuItem.find({});
   const rows = CAFETERIAS.map((cafeteria) => {
     const own = items.filter((i) => i.cafeteria === cafeteria);
-    const meals = own.filter((i) => !NON_MEAL_CATEGORIES.includes(i.category));
+    const available = own.filter((i) => i.isAvailable);
+    const meals = available.filter((i) => !NON_MEAL_CATEGORIES.includes(i.category));
     const cheapest = meals.reduce((best, i) => (best && best.price <= i.price ? best : i), null);
+    // lastUpdated looks at every item, hidden ones included, so hiding a dish still moves the date.
     const lastUpdated = own.reduce((latest, i) => (latest && latest > i.updatedAt ? latest : i.updatedAt), null);
     return {
       cafeteria,
-      itemCount: own.length,
+      itemCount: available.length,
       lastUpdated,
       cheapest: cheapest ? { name: cheapest.name, price: cheapest.price } : null,
     };

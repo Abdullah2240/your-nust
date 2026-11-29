@@ -1,0 +1,62 @@
+/* Cafeterias page (Part B). Module styles only; shared classes come from styles/components.css. */
+
+.prices-updated {
+  margin-top: 12px;
+}
+
+/* Below 720px the table turns into stacked cards (NFR-3). */
+@media (max-width: 719px) {
+  .menu-table thead {
+    display: none;
+  }
+  .menu-table,
+  .menu-table tbody {
+    display: block;
+    border: 0;
+  }
+  .menu-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: var(--r-card);
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+  .menu-table td {
+    display: block;
+    border: 0;
+    padding: 2px 0;
+    text-align: left;
+  }
+  .menu-table td[data-label='Dish'] {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 600;
+  }
+  .menu-table td[data-label='Price'] {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .menu-table td[data-label='Cafeteria'],
+  .menu-table td[data-label='Category'] {
+    grid-column: 1 / -1;
+    display: inline;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .menu-table td[data-label='Cafeteria']::after {
+    content: ' · ';
+  }
+  .menu-table tr.cheapest td[data-label='Dish']::after {
+    content: 'Lowest';
+    margin-left: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ok);
+  }
+}

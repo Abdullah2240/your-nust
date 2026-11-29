@@ -136,3 +136,17 @@ test('admin can delete an item and it disappears from the list', async () => {
   const after = await request(app).get('/api/cafeterias/items').query({ cafeteria: 'C1' });
   assert.ok(!names(after.body).includes('Chai'));
 });
+
+test('summary lastUpdated counts unavailable items too, but itemCount and cheapest do not', async () => {
+  // Kheer (unavailable) is C4's most recently updated item once we touch it.
+  const kheer = await MenuItem.findOne({ nameKey: 'kheer' });
+  kheer.price = 150;
+  await kheer.save();
+
+  const res = await request(app).get('/api/cafeterias/summary');
+  const c4 = res.body.data[3];
+  assert.equal(c4.cafeteria, 'C4');
+  assert.equal(c4.itemCount, 1); // only Naan is available
+  assert.equal(c4.cheapest, null);
+  assert.equal(new Date(c4.lastUpdated).getTime(), kheer.updatedAt.getTime());
+});

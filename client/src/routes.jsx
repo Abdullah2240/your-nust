@@ -7,7 +7,7 @@ import { routes as adminRoutes } from './modules/admin/routes.jsx';
 import { routes as staticRoutes } from './modules/static/routes.jsx';
 import { NotFound } from './modules/static/StaticPages.jsx';
 // import { routes as homeRoutes } from './modules/home/routes.jsx';             // Part B (Saniya)
-// import { routes as cafeteriaRoutes } from './modules/cafeterias/routes.jsx';  // Part B (Saniya)
+import { routes as cafeteriaRoutes } from './modules/cafeterias/routes.jsx';  // Part B (Saniya)
 // import { routes as lostFoundRoutes } from './modules/lostfound/routes.jsx';   // Part B (Saniya)
 import { routes as projectRoutes } from './modules/projects/routes.jsx';      // Part C (Anosh)
 import { routes as carpoolRoutes } from './modules/carpool/routes.jsx';       // Part C (Anosh)
@@ -32,7 +32,7 @@ export const routes = [
   ...adminRoutes,
   ...staticRoutes,
   // ...homeRoutes,
-  // ...cafeteriaRoutes,
+  ...cafeteriaRoutes,
   // ...lostFoundRoutes,
   ...projectRoutes,
   ...carpoolRoutes,
