@@ -39,6 +39,18 @@ test('HttpError is formatted with its status and code', async () => {
   assert.deepEqual(res.body, { ok: false, error: { code: 'CONFLICT', message: 'Taken' } });
 });
 
+test('a missing uploaded file is a 404, not a server error', async () => {
+  const res = await request(app).get('/uploads/does-not-exist.png');
+  assert.equal(res.status, 404);
+  assert.equal(res.body.error.code, 'NOT_FOUND');
+});
+
+test('an oversized JSON body is rejected with 413, not a server error', async () => {
+  const res = await request(app).post('/api/_t/price').set('Content-Type', 'application/json').send(JSON.stringify({ price: 1, pad: 'x'.repeat(200 * 1024) }));
+  assert.equal(res.status, 413);
+  assert.equal(res.body.error.code, 'VALIDATION');
+});
+
 test('unexpected errors become a generic 500 without leaking the message', async () => {
   const original = console.error;
   console.error = () => {};
