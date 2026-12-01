@@ -1,14 +1,18 @@
 // Image upload middleware: use imageUpload.single('image'). jpg/png/webp, max 2 MB, random filename.
-// The file goes to S3 when S3_BUCKET is set, otherwise to disk. Store uploadUrl(req.file.filename).
+// The file goes to S3 when S3_BUCKET is set, otherwise to disk. Store uploadUrl(req.file.filename),
+// and call deleteUpload(storedUrl) when the post that owns the image is deleted.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import path from 'node:path';
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import multer from 'multer';
 import { env } from '../config/env.js';
 import { HttpError } from './http.js';
 
 const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+// Only names made by randomName() are ever deleted, so a crafted URL can't reach another file.
+const STORED_NAME = /\/uploads\/([0-9a-f]{32}\.(?:jpg|png|webp))$/;
 
 const randomName = (mimetype) => crypto.randomBytes(16).toString('hex') + TYPES[mimetype];
 
@@ -65,3 +69,16 @@ export const imageUpload = {
 
 // Public URL for a stored upload: on the asset host (CloudFront) when set, else on this site.
 export const uploadUrl = (filename) => `${env.assetBaseUrl}/uploads/${filename}`;
+
+// Removes the image behind a URL made by uploadUrl(). Never throws: a leftover image matters less
+// than a delete that fails, so problems are logged.
+export async function deleteUpload(imageUrl) {
+  const filename = STORED_NAME.exec(imageUrl ?? '')?.[1];
+  if (!filename) return;
+  try {
+    if (s3) await s3.send(new DeleteObjectCommand({ Bucket: env.s3Bucket, Key: `uploads/${filename}` }));
+    else await fs.promises.rm(path.join(env.uploadsDir, filename), { force: true });
+  } catch (err) {
+    console.error(`deleteUpload() failed for ${filename}:`, err.message);
+  }
+}

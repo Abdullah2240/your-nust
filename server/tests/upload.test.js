@@ -7,7 +7,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { ok } from '../src/lib/http.js';
-import { imageUpload, uploadUrl } from '../src/lib/upload.js';
+import { deleteUpload, imageUpload, uploadUrl } from '../src/lib/upload.js';
 
 const app = createApp({
   extraRoutes: (a) => a.post('/api/_t/upload', imageUpload.single('image'), (req, res) =>
@@ -69,4 +69,41 @@ test('production CSP also allows the ASSET_BASE_URL origin', async () => {
     const res = await request(prod).get('/api/health');
     assert.equal(imgSrc(res), "img-src 'self' data: blob: https://d111111abcdef8.cloudfront.net");
   });
+});
+
+// Writes a file the way an upload would and returns its path.
+function storedFile(filename) {
+  fs.mkdirSync(env.uploadsDir, { recursive: true });
+  const file = path.join(env.uploadsDir, filename);
+  fs.writeFileSync(file, 'stored image');
+  return file;
+}
+
+test('deleteUpload removes the file behind a stored image URL', async () => {
+  const file = storedFile(`${'a'.repeat(32)}.png`);
+  try {
+    await deleteUpload(uploadUrl(path.basename(file)));
+    assert.equal(fs.existsSync(file), false);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+});
+
+test('deleteUpload is quiet when there is no image or the file is already gone', async () => {
+  await deleteUpload(undefined);
+  await deleteUpload('');
+  await deleteUpload(`/uploads/${'b'.repeat(32)}.jpg`);
+});
+
+test('deleteUpload ignores anything that is not a stored upload name', async () => {
+  const file = storedFile('keep-me.txt');
+  try {
+    await deleteUpload('/uploads/keep-me.txt');
+    await deleteUpload('/uploads/../src/server.js');
+    await deleteUpload('/uploads/..%2Fsrc%2Fserver.js');
+    assert.equal(fs.existsSync(file), true);
+    assert.equal(fs.existsSync(path.join(env.serverRoot, 'src', 'server.js')), true);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
 });

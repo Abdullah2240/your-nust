@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
 process.env.S3_BUCKET = 'test-bucket';
 process.env.AWS_REGION = 'ap-south-1';
@@ -16,7 +16,7 @@ const send = mock.method(S3Client.prototype, 'send', async () => ({}));
 const { createApp } = await import('../src/app.js');
 const { env } = await import('../src/config/env.js');
 const { ok } = await import('../src/lib/http.js');
-const { imageUpload, uploadUrl, MAX_IMAGE_BYTES } = await import('../src/lib/upload.js');
+const { deleteUpload, imageUpload, uploadUrl, MAX_IMAGE_BYTES } = await import('../src/lib/upload.js');
 
 const app = createApp({
   extraRoutes: (a) => a.post('/api/_t/upload', imageUpload.single('image'), (req, res) =>
@@ -92,4 +92,33 @@ test('/uploads is not served from disk', async () => {
   } finally {
     fs.rmSync(file, { force: true });
   }
+});
+
+test('deleteUpload removes the S3 object behind a stored CloudFront URL', async () => {
+  const filename = `${'c'.repeat(32)}.jpg`;
+  await deleteUpload(uploadUrl(filename));
+  assert.equal(send.mock.callCount(), 1);
+  const command = send.mock.calls[0].arguments[0];
+  assert.ok(command instanceof DeleteObjectCommand);
+  assert.equal(command.input.Bucket, 'test-bucket');
+  assert.equal(command.input.Key, `uploads/${filename}`);
+});
+
+test('deleteUpload never calls S3 for a name it did not create', async () => {
+  await deleteUpload('https://d111111abcdef8.cloudfront.net/uploads/../private/key.pem');
+  await deleteUpload(undefined);
+  assert.equal(send.mock.callCount(), 0);
+});
+
+test('a failed S3 delete is logged and does not throw', async () => {
+  send.mock.mockImplementationOnce(async () => { throw new Error('AccessDenied'); });
+  const logged = [];
+  const original = console.error;
+  console.error = (...args) => logged.push(args.join(' '));
+  try {
+    await deleteUpload(uploadUrl(`${'d'.repeat(32)}.webp`));
+  } finally {
+    console.error = original;
+  }
+  assert.match(logged.join('\n'), /AccessDenied/);
 });
