@@ -20,3 +20,11 @@
   font-size: 19px;
   line-height: 25px;
 }
+
+/* Caption for the Segmented group on the create form, styled like a field label. */
+.field-caption {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
