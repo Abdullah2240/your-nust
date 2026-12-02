@@ -1,0 +1,22 @@
+/* Lost & Found (Part B). Module styles only; shared classes come from styles/components.css. */
+
+/* The whole card is one link, so a keyboard user tabs once per listing. */
+.lost-card-link {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lost-card .thumb img,
+.detail .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lost-card h3 {
+  font-size: 19px;
+  line-height: 25px;
+}

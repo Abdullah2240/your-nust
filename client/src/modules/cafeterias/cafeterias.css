@@ -44,8 +44,8 @@
   cursor: progress;
 }
 
-/* Below 720px the table turns into stacked cards (NFR-3). */
-@media (max-width: 719px) {
+/* At Part A's table breakpoint the rows turn into stacked cards (NFR-3). */
+@media (max-width: 760px) {
   .menu-table thead {
     display: none;
   }
@@ -64,30 +64,30 @@
     padding: 12px 16px;
     margin-bottom: 10px;
   }
-  .menu-table td {
+  .table.menu-table td {
     display: block;
     border: 0;
     padding: 2px 0;
     text-align: left;
   }
-  .menu-table td[data-label='Dish'] {
+  .table.menu-table td[data-label='Dish'] {
     grid-column: 1;
     grid-row: 1;
     font-weight: 600;
   }
-  .menu-table td[data-label='Price'] {
+  .table.menu-table td[data-label='Price'] {
     grid-column: 2;
     grid-row: 1;
     text-align: right;
   }
-  .menu-table td[data-label='Cafeteria'],
-  .menu-table td[data-label='Category'] {
+  .table.menu-table td[data-label='Cafeteria'],
+  .table.menu-table td[data-label='Category'] {
     grid-column: 1 / -1;
     display: inline;
     font-size: 13px;
     color: var(--muted);
   }
-  .menu-table td[data-label='Cafeteria']::after {
+  .table.menu-table td[data-label='Cafeteria']::after {
     content: ' · ';
   }
   .menu-table tr.cheapest td[data-label='Dish']::after {
@@ -102,7 +102,7 @@
 }
 
 /* The admin table stacks the same way, with the toggle and actions on their own rows. */
-@media (max-width: 719px) {
+@media (max-width: 760px) {
   .menu-admin-table thead {
     display: none;
   }
@@ -121,26 +121,26 @@
     padding: 12px 16px;
     margin-bottom: 10px;
   }
-  .menu-admin-table td {
+  .table.menu-admin-table td {
     display: block;
     border: 0;
     padding: 2px 0;
     text-align: left;
   }
-  .menu-admin-table td[data-label='Name'] {
+  .table.menu-admin-table td[data-label='Name'] {
     grid-column: 1;
     font-weight: 600;
   }
-  .menu-admin-table td[data-label='Price'] {
+  .table.menu-admin-table td[data-label='Price'] {
     grid-column: 2;
     grid-row: 1;
     text-align: right;
   }
-  .menu-admin-table td[data-label='Category'],
-  .menu-admin-table td[data-label='Available'] {
+  .table.menu-admin-table td[data-label='Category'],
+  .table.menu-admin-table td[data-label='Available'] {
     grid-column: 1 / -1;
   }
-  .menu-admin-table td[data-label='Actions'] {
+  .table.menu-admin-table td[data-label='Actions'] {
     grid-column: 1 / -1;
   }
 }
