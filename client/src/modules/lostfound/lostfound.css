@@ -28,3 +28,23 @@
   font-weight: 600;
   margin-bottom: 6px;
 }
+
+/* "My posts" rows. */
+.my-lost-row {
+  padding: 18px 20px;
+  gap: 10px;
+}
+
+.lost-title {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lost-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border);
+}
