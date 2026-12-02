@@ -1,10 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import mongoose from 'mongoose';
 import { HttpError, ok, paginate } from '../../lib/http.js';
 import { escapeRegex } from '../../lib/regex.js';
-import { uploadUrl } from '../../lib/upload.js';
-import { env } from '../../config/env.js';
+import { deleteUpload, uploadUrl } from '../../lib/upload.js';
 import { toPublicProfile } from '../users/user.utils.js';
 import { LostItem } from './lostItem.model.js';
 
@@ -50,12 +47,6 @@ async function findOwnItem(req) {
   if (!item) throw new HttpError(404, 'NOT_FOUND', "This listing was removed or doesn't exist.");
   if (!isOwner(item, req.user)) throw new HttpError(403, 'FORBIDDEN', 'Only the person who posted this can change it.');
   return item;
-}
-
-function removeStoredImage(imageUrl) {
-  if (!imageUrl) return;
-  const filename = path.basename(imageUrl);
-  fs.rmSync(path.join(env.uploadsDir, filename), { force: true });
 }
 
 // GET /api/lost-found (public). Removed listings are excluded everywhere.
@@ -114,10 +105,10 @@ export async function resolveItem(req, res) {
   ok(res, toItemJSON(item, req.user));
 }
 
-// DELETE /api/lost-found/:id (owner). Takes the uploaded photo with it.
+// DELETE /api/lost-found/:id (owner). Takes the uploaded photo with it, on disk or in S3.
 export async function deleteItem(req, res) {
   const item = await findOwnItem(req);
   await item.deleteOne();
-  removeStoredImage(item.imageUrl);
+  await deleteUpload(item.imageUrl);
   ok(res, { deleted: true });
 }
