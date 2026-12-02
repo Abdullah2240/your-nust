@@ -35,7 +35,10 @@ export default function MyLostItems() {
       await api.del(`/lost-found/${confirm.id}`);
       toast(`${confirm.itemName} deleted.`);
       setConfirm(null);
-      reload();
+      // Deleting the only row on page 2 would otherwise show the "nothing yet" empty
+      // state on an empty page (review on PR #6).
+      if (data.items.length === 1 && page > 1) setPage(page - 1);
+      else reload();
     } catch (err) {
       toast(err.message);
       setConfirm(null);

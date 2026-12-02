@@ -12,8 +12,14 @@ import { useApi } from '../requests/useApi.js';
 import { CATEGORY_ICON } from './LostItemCard.jsx';
 import './lostfound.css';
 
-export default function LostFoundDetail() {
+// Keyed by id so going from one listing to another remounts the page instead of
+// showing the previous listing while the next one loads (review on PR #6).
+export default function LostFoundDetailRoute() {
   const { id } = useParams();
+  return <LostFoundDetail key={id} id={id} />;
+}
+
+function LostFoundDetail({ id }) {
   const navigate = useNavigate();
   const toast = useToast();
   const gate = useAuthGate();
