@@ -132,6 +132,8 @@
     font-weight: 600;
   }
   .table.menu-admin-table td[data-label='Price'] {
+    /* Spelled out so it never depends on load order beating Part A's hidden third column. */
+    display: block;
     grid-column: 2;
     grid-row: 1;
     text-align: right;
