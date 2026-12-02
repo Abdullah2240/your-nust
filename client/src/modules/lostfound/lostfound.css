@@ -1,0 +1,50 @@
+/* Lost & Found (Part B). Module styles only; shared classes come from styles/components.css. */
+
+/* The whole card is one link, so a keyboard user tabs once per listing. */
+.lost-card-link {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lost-card .thumb img,
+.detail .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lost-card h3 {
+  font-size: 19px;
+  line-height: 25px;
+}
+
+/* Caption for the Segmented group on the create form, styled like a field label. */
+.field-caption {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+/* "My posts" rows. */
+.my-lost-row {
+  padding: 18px 20px;
+  gap: 10px;
+}
+
+.lost-title {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lost-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border);
+}

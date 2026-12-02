@@ -4,8 +4,48 @@
   margin-top: 12px;
 }
 
-/* Below 720px the table turns into stacked cards (NFR-3). */
-@media (max-width: 719px) {
+/* Admin tab (B4). */
+.menu-admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.menu-admin-table .row-actions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.menu-admin-table tr.row-hidden td[data-label='Name'],
+.menu-admin-table tr.row-hidden td[data-label='Category'],
+.menu-admin-table tr.row-hidden td[data-label='Price'] {
+  color: var(--muted);
+}
+
+.avail-toggle {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--r-chip, 999px);
+  padding: 2px 6px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.avail-toggle:hover:not(:disabled) {
+  border-color: var(--hair);
+}
+
+.avail-toggle:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* At Part A's table breakpoint the rows turn into stacked cards (NFR-3). */
+@media (max-width: 760px) {
   .menu-table thead {
     display: none;
   }
@@ -24,30 +64,30 @@
     padding: 12px 16px;
     margin-bottom: 10px;
   }
-  .menu-table td {
+  .table.menu-table td {
     display: block;
     border: 0;
     padding: 2px 0;
     text-align: left;
   }
-  .menu-table td[data-label='Dish'] {
+  .table.menu-table td[data-label='Dish'] {
     grid-column: 1;
     grid-row: 1;
     font-weight: 600;
   }
-  .menu-table td[data-label='Price'] {
+  .table.menu-table td[data-label='Price'] {
     grid-column: 2;
     grid-row: 1;
     text-align: right;
   }
-  .menu-table td[data-label='Cafeteria'],
-  .menu-table td[data-label='Category'] {
+  .table.menu-table td[data-label='Cafeteria'],
+  .table.menu-table td[data-label='Category'] {
     grid-column: 1 / -1;
     display: inline;
     font-size: 13px;
     color: var(--muted);
   }
-  .menu-table td[data-label='Cafeteria']::after {
+  .table.menu-table td[data-label='Cafeteria']::after {
     content: ' · ';
   }
   .menu-table tr.cheapest td[data-label='Dish']::after {
@@ -58,5 +98,51 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ok);
+  }
+}
+
+/* The admin table stacks the same way, with the toggle and actions on their own rows. */
+@media (max-width: 760px) {
+  .menu-admin-table thead {
+    display: none;
+  }
+  .menu-admin-table,
+  .menu-admin-table tbody {
+    display: block;
+    border: 0;
+  }
+  .menu-admin-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: var(--r-card);
+    padding: 12px 16px;
+    margin-bottom: 10px;
+  }
+  .table.menu-admin-table td {
+    display: block;
+    border: 0;
+    padding: 2px 0;
+    text-align: left;
+  }
+  .table.menu-admin-table td[data-label='Name'] {
+    grid-column: 1;
+    font-weight: 600;
+  }
+  .table.menu-admin-table td[data-label='Price'] {
+    /* Spelled out so it never depends on load order beating Part A's hidden third column. */
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .table.menu-admin-table td[data-label='Category'],
+  .table.menu-admin-table td[data-label='Available'] {
+    grid-column: 1 / -1;
+  }
+  .table.menu-admin-table td[data-label='Actions'] {
+    grid-column: 1 / -1;
   }
 }
