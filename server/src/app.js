@@ -21,7 +21,7 @@ export function createApp({ extraRoutes } = {}) {
         ? {
             directives: {
               'default-src': ["'self'"],
-              'img-src': ["'self'", 'data:', 'blob:'],
+              'img-src': ["'self'", 'data:', 'blob:', ...(env.assetBaseUrl ? [new URL(env.assetBaseUrl).origin] : [])],
               'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
               'font-src': ["'self'", 'https://fonts.gstatic.com'],
               'script-src': ["'self'", "'unsafe-inline'"],
@@ -33,7 +33,8 @@ export function createApp({ extraRoutes } = {}) {
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   app.use(cookieParser());
-  app.use('/uploads', express.static(env.uploadsDir, { fallthrough: false, index: false }));
+  // With S3_BUCKET set, images are served from the asset host instead of this server.
+  if (!env.s3Bucket) app.use('/uploads', express.static(env.uploadsDir, { fallthrough: false, index: false }));
   app.use('/api', sameOrigin, loadUser);
 
   app.get('/api/health', (_req, res) => ok(res, { status: 'up' }));

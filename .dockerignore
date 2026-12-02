@@ -1,0 +1,10 @@
+**/node_modules
+**/.env*
+**/coverage
+**/*.log
+.git
+.claude
+**/*-changelog.md
+server/.data
+server/uploads
+client/dist
