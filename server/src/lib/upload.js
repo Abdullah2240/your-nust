@@ -10,11 +10,14 @@ import { env } from '../config/env.js';
 import { HttpError } from './http.js';
 
 const TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 // Only names made by randomName() are ever deleted, so a crafted URL can't reach another file.
 const STORED_NAME = /\/uploads\/([0-9a-f]{32}\.(?:jpg|png|webp))$/;
 
 const randomName = (mimetype) => crypto.randomBytes(16).toString('hex') + TYPES[mimetype];
+const notAnImage = () =>
+  new HttpError(400, 'VALIDATION', 'Please upload a JPG, PNG or WebP image.', { image: 'Must be a JPG, PNG or WebP image' });
 
 // No access keys here: the SDK reads credentials from the EC2 instance role.
 const s3 = env.s3Bucket ? new S3Client({ region: env.awsRegion || undefined }) : null;
@@ -33,9 +36,48 @@ const multerInstance = multer({
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
     if (TYPES[file.mimetype]) return cb(null, true);
-    cb(new HttpError(400, 'VALIDATION', 'Please upload a JPG, PNG or WebP image.', { image: 'Must be a JPG, PNG or WebP image' }));
+    cb(notAnImage());
   },
 });
+
+// The type and name come from the browser, so a PDF renamed to .jpg looks like an image. Look at the
+// first bytes of the file instead.
+function sniffType(head) {
+  if (head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  if (head.length >= 8 && head.subarray(0, 8).equals(PNG_SIGNATURE)) return 'image/png';
+  if (head.length >= 12 && head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+async function readHead(filePath) {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(12), 0, 12, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
+// Refuses files that are not really images and fixes the type of real ones with the wrong extension.
+async function verifyImage(file) {
+  try {
+    const type = sniffType(file.buffer ?? (await readHead(file.path)));
+    if (!type) throw notAnImage();
+    if (type === file.mimetype) return;
+    file.mimetype = type;
+    if (file.path) {
+      const filename = file.filename.replace(/\.[a-z]+$/, TYPES[type]);
+      const newPath = path.join(env.uploadsDir, filename);
+      await fs.promises.rename(file.path, newPath);
+      file.filename = filename;
+      file.path = newPath;
+    }
+  } catch (err) {
+    if (file.path) await fs.promises.rm(file.path, { force: true });
+    throw err;
+  }
+}
 
 async function putInS3(file) {
   const filename = randomName(file.mimetype);
@@ -48,7 +90,7 @@ async function putInS3(file) {
   file.filename = filename;
 }
 
-// Wraps multer so its errors become 400 VALIDATION with fields.image.
+// Wraps multer so its errors become 400 VALIDATION with fields.image, and checks the file's real type.
 // A failed S3 upload is a server problem, so it goes to the error handler unchanged.
 function wrap(mw) {
   return (req, res, next) =>
@@ -58,8 +100,10 @@ function wrap(mw) {
         const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image must be 2 MB or smaller' : 'Could not read the uploaded image';
         return next(new HttpError(400, 'VALIDATION', message, { image: message }));
       }
-      if (!s3 || !req.file) return next();
-      putInS3(req.file).then(() => next(), next);
+      if (!req.file) return next();
+      verifyImage(req.file)
+        .then(() => (s3 ? putInS3(req.file) : undefined))
+        .then(() => next(), next);
     });
 }
 
