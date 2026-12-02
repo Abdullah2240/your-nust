@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
+import { useAuthGate } from '../../auth/useAuthGate.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
 import { useToast } from '../../components/Toast.jsx';
-import { Button, Chip, EmptyState, ErrorState, Spinner, StatusDot } from '../../components/ui.jsx';
+import { Button, Chip, EmptyState, ErrorState, Field, Spinner, StatusDot, Textarea } from '../../components/ui.jsx';
 import { useApi } from '../requests/useApi.js';
 import { CATEGORY_ICON } from './LostItemCard.jsx';
 import './lostfound.css';
@@ -15,9 +16,13 @@ export default function LostFoundDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const gate = useAuthGate();
   const { data: item, error, loading, reload } = useApi(() => api.get(`/lost-found/${id}`), [id]);
   const [confirm, setConfirm] = useState(null); // 'resolve' | 'delete'
   const [busy, setBusy] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [claim, setClaim] = useState('');
+  const [claimError, setClaimError] = useState(null);
 
   const resolve = async () => {
     setBusy(true);
@@ -47,6 +52,30 @@ export default function LostFoundDetail() {
       setBusy(false);
     }
   };
+
+  // FR-12: the claim goes through Anosh's interest requests, so the poster decides
+  // whether their contact details are shared.
+  const sendClaim = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setClaimError(null);
+    try {
+      await api.post('/requests', { targetType: 'lostfound', targetId: id, message: claim });
+      setClaimOpen(false);
+      setClaim('');
+      toast("Sent. You'll get a notification when they reply.");
+    } catch (err) {
+      setClaimError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openClaim = () => gate('contact the poster', () => {
+    setClaim('');
+    setClaimError(null);
+    setClaimOpen(true);
+  });
 
   const backLink = (
     <Link className="textlink" to="/lost-found"><Icon name="back" />Back to Lost &amp; Found</Link>
@@ -99,12 +128,22 @@ export default function LostFoundDetail() {
             <strong>Contact</strong><br />
             <span className="muted">Contact details are shared only after the poster accepts your claim.</span>
           </div>
-          {item.isMine && (
+          {item.isMine ? (
             <div className="actions">
               {item.status === 'Open' && (
                 <Button variant="secondary" onClick={() => setConfirm('resolve')}>Mark as resolved</Button>
               )}
               <Button variant="tertiary" onClick={() => setConfirm('delete')}>Delete</Button>
+            </div>
+          ) : (
+            <div className="actions">
+              {item.status === 'Resolved'
+                ? <p className="muted">This item has been returned.</p>
+                : (
+                  <Button variant="primary" onClick={openClaim}>
+                    {item.type === 'Found' ? 'This is mine' : 'I found this'}
+                  </Button>
+                )}
             </div>
           )}
           <p style={{ marginTop: 20 }}><ReportButton targetType="lostfound" targetId={item.id} /></p>
@@ -137,6 +176,41 @@ export default function LostFoundDetail() {
         )}
       >
         <p className="muted">This removes the listing and its photo for good. It cannot be undone.</p>
+      </Modal>
+      <Modal
+        open={claimOpen}
+        onClose={() => setClaimOpen(false)}
+        title={item?.type === 'Found' ? 'Claim this item' : 'Tell the owner'}
+      >
+        <form onSubmit={sendClaim} noValidate>
+          <p className="muted">
+            The poster gets your name and school. Add a detail only the real owner would know.
+          </p>
+          <div style={{ marginTop: 14 }}>
+            <Field label="Your message" error={claimError?.fields?.message} hint="Between 10 and 500 characters.">
+              {(fieldId) => (
+                <Textarea
+                  id={fieldId}
+                  rows={3}
+                  maxLength={500}
+                  invalid={!!claimError?.fields?.message}
+                  value={claim}
+                  onChange={(e) => setClaim(e.target.value)}
+                  placeholder="It has my initials on the back"
+                />
+              )}
+            </Field>
+          </div>
+          {claimError && !claimError.fields?.message && (
+            <p className="form-error" role="alert">{claimError.message}</p>
+          )}
+          <div className="actions">
+            <Button variant="tertiary" onClick={() => setClaimOpen(false)}>Cancel</Button>
+            <Button variant="primary" type="submit" disabled={busy || claim.trim().length < 10}>
+              {busy ? 'Sending…' : 'Send'}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );
