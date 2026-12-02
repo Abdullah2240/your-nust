@@ -9,8 +9,19 @@
   text-decoration: none;
 }
 
+/* A portrait photo must not size the grid cell, or the page scrolls sideways on a
+   phone (review on PR #6). The box keeps its ratio and the photo fills it. The browse
+   cards sit in 1fr grid tracks too, so they need the same containment. */
+.lost-card .thumb,
+.detail .thumb {
+  position: relative;
+  overflow: hidden;
+}
+
 .lost-card .thumb img,
 .detail .thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
