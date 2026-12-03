@@ -18,6 +18,6 @@ The production container reads these environment variables. Set them where the c
 | `S3_BUCKET` | Bucket for uploaded images. Empty keeps them on disk. | `<bucket name>` |
 | `ASSET_BASE_URL` | CloudFront address that serves the bucket | `https://<distribution>.cloudfront.net` |
 
-- When `S3_BUCKET` is set, also set `AWS_REGION` and `ASSET_BASE_URL`. The app does not serve `/uploads` itself in that mode, so image links break without the CloudFront address.
+- When `S3_BUCKET` is set, also set `AWS_REGION` and `ASSET_BASE_URL`. The app does not serve `/uploads` itself in that mode, so image links break without the CloudFront address. The server refuses to start if either is missing.
 - There are no AWS access keys among these settings. The app gets S3 permission from the EC2 instance role, which needs `s3:PutObject` and `s3:DeleteObject` on `uploads/*`.
 - `CLIENT_URL` must match the address in the browser exactly, or posting fails with "Cross-site request blocked".

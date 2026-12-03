@@ -13,6 +13,15 @@ if (isProd && !process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET must be set in production');
 }
 
+// With S3_BUCKET set the app stops serving /uploads itself, so image links only work through
+// ASSET_BASE_URL, and the S3 client needs AWS_REGION. Refuse to start half configured.
+export function checkStorageConfig(vars) {
+  if (!vars.S3_BUCKET) return;
+  const missing = ['AWS_REGION', 'ASSET_BASE_URL'].filter((name) => !vars[name]);
+  if (missing.length) throw new Error(`S3_BUCKET is set, so ${missing.join(' and ')} must be set too`);
+}
+checkStorageConfig(process.env);
+
 export const env = {
   nodeEnv,
   isProd,
