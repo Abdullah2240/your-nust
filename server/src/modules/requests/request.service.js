@@ -2,6 +2,7 @@
 import mongoose from 'mongoose';
 import { HttpError } from '../../lib/http.js';
 import { getTarget } from '../../lib/targets.js';
+import { InterestRequest } from './request.model.js';
 
 const field = (doc, name) => (typeof doc.get === 'function' ? doc.get(name) : doc[name]);
 const conflict = (message) => {
@@ -9,6 +10,19 @@ const conflict = (message) => {
 };
 
 const NOT_ACCEPTING = 'This post is no longer accepting requests.';
+
+// Someone who was already accepted on a project or ride must not be accepted a second time.
+// Each accepted request adds a team member or takes seats, so a repeat would count the same person twice.
+// `exceptRequestId` is used when answering a request, so it doesn't count itself.
+export async function assertNotAlreadyAccepted({ type, targetId, kind, requesterId, exceptRequestId }) {
+  if (type !== 'project' && type !== 'carpool') return; // Lost & Found claims change nothing on the item
+  const filter = { targetType: type, targetId, requester: requesterId, status: 'approved' };
+  if (exceptRequestId) filter._id = { $ne: exceptRequestId };
+  if (!(await InterestRequest.exists(filter))) return;
+
+  if (type === 'project') conflict('You are already on this team.');
+  conflict(kind === 'request' ? 'You have already been accepted for this ride.' : 'You already have a seat on this ride.');
+}
 
 // Throws a 409 explaining why the post can't take more requests; otherwise returns quietly.
 export function assertAcceptingRequests(type, target) {
@@ -33,6 +47,17 @@ export function assertAcceptingRequests(type, target) {
 // Applies the side effect of an accepted request. Throws 409 if the post can't take it any more.
 // It uses one atomic update so two accepted requests can never take the last seat or spot together.
 export async function applyApproval(request) {
+  if (request.targetType === 'project' || request.targetType === 'carpool') {
+    const kind = request.targetType === 'carpool' ? (await mongoose.models.Ride.findById(request.targetId).select('kind'))?.kind : undefined;
+    await assertNotAlreadyAccepted({
+      type: request.targetType,
+      targetId: request.targetId,
+      kind,
+      requesterId: request.requester,
+      exceptRequestId: request._id,
+    });
+  }
+
   if (request.targetType === 'project') {
     const Project = mongoose.models.Project;
     const project = await Project.findOneAndUpdate(

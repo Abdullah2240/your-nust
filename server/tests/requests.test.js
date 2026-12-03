@@ -257,3 +257,96 @@ test('Lost & Found: the owner phone is never shared unless the poster chose phon
     }
   }
 });
+
+test('someone already accepted on a project gets 409 and the team count does not grow again', async () => {
+  const { project, o, b } = await setup(); // teamSize 3, 1 member
+  const first = await ask(b, 'project', project.id);
+  assert.equal((await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' })).status, 200);
+  assert.equal((await Project.findById(project.id)).currentMembers, 2);
+
+  const again = await ask(b, 'project', project.id);
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error.message, 'You are already on this team.');
+  assert.equal(await InterestRequest.countDocuments({ requester: first.body.data.requester.id, status: 'pending' }), 0);
+  assert.equal((await Project.findById(project.id)).currentMembers, 2);
+});
+
+test('the already-on-the-team message wins over "team is full" for a member', async () => {
+  const { project, o, b } = await setup();
+  await Project.updateOne({ _id: project._id }, { currentMembers: 2, teamSize: 3 });
+  const first = await ask(b, 'project', project.id);
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' }); // team is now full
+  const again = await ask(b, 'project', project.id);
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error.message, 'You are already on this team.');
+});
+
+test('a declined or withdrawn request does not block a new one', async () => {
+  const { project, o, b } = await setup();
+  const first = await ask(b, 'project', project.id);
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'declined' });
+  const second = await ask(b, 'project', project.id);
+  assert.equal(second.status, 201);
+  await b.patch(`/api/requests/${second.body.data.id}/withdraw`);
+  assert.equal((await ask(b, 'project', project.id)).status, 201);
+});
+
+test('approving a leftover duplicate request for the same person is refused and stays pending', async () => {
+  // Requests created before the fix can still be waiting. They must not add the person twice.
+  const { project, owner, bilal, o, b } = await setup();
+  const first = await ask(b, 'project', project.id);
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
+  const leftover = await InterestRequest.create({
+    targetType: 'project', targetId: project._id, requester: bilal._id, owner: owner._id, message: 'Sent before the fix.', status: 'pending',
+  });
+  const res = await o.patch(`/api/requests/${leftover.id}`).send({ decision: 'approved' });
+  assert.equal(res.status, 409);
+  assert.equal((await InterestRequest.findById(leftover.id)).status, 'pending');
+  assert.equal((await Project.findById(project.id)).currentMembers, 2);
+  assert.equal((await o.patch(`/api/requests/${leftover.id}`).send({ decision: 'declined' })).status, 200);
+});
+
+test('carpool: a rider who already has a seat gets 409 and seats are not taken twice', async () => {
+  const { ride, o, b } = await setup(); // offer with 2 seats
+  const first = await ask(b, 'carpool', ride.id, { seats: 1 });
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
+  assert.equal((await Ride.findById(ride.id)).seats, 1);
+
+  // A seat is still free, but this rider already has one.
+  const again = await ask(b, 'carpool', ride.id, { seats: 1 });
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error.message, 'You already have a seat on this ride.');
+  assert.equal((await Ride.findById(ride.id)).seats, 1);
+
+  // Another rider can still take the last seat.
+  const c = await agentFor(await createUser());
+  assert.equal((await ask(c, 'carpool', ride.id, { seats: 1 })).status, 201);
+});
+
+test('carpool: approving a leftover duplicate request for the same rider is refused', async () => {
+  const { ride, owner, bilal, o, b } = await setup();
+  const first = await ask(b, 'carpool', ride.id, { seats: 1 });
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
+  const leftover = await InterestRequest.create({
+    targetType: 'carpool', targetId: ride._id, requester: bilal._id, owner: owner._id, message: 'Sent before the fix.', seats: 1, status: 'pending',
+  });
+  assert.equal((await o.patch(`/api/requests/${leftover.id}`).send({ decision: 'approved' })).status, 409);
+  assert.equal((await Ride.findById(ride.id)).seats, 1);
+  assert.equal((await InterestRequest.findById(leftover.id)).status, 'pending');
+});
+
+test('carpool: a driver already accepted on a "ride needed" post gets 409 too', async () => {
+  const owner = await createUser();
+  const driver = await createUser();
+  const ride = await Ride.create({
+    kind: 'request', frequency: 'one-time', origin: 'I-8', destination: 'H-12',
+    departAt: new Date(Date.now() + 86400000), seats: 1, owner: owner._id,
+  });
+  const o = await agentFor(owner);
+  const d = await agentFor(driver);
+  const first = await ask(d, 'carpool', ride.id);
+  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
+  const again = await ask(d, 'carpool', ride.id);
+  assert.equal(again.status, 409);
+  assert.equal(again.body.error.message, 'You have already been accepted for this ride.');
+});
