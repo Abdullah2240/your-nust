@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { ok } from '../src/lib/http.js';
 import { deleteUpload, imageUpload, uploadUrl } from '../src/lib/upload.js';
+import { JPEG, PDF, PNG, TEXT, WEBP } from './images.js';
 
 const app = createApp({
   extraRoutes: (a) => a.post('/api/_t/upload', imageUpload.single('image'), (req, res) =>
@@ -27,7 +28,7 @@ async function asProduction(overrides, run) {
 }
 
 test('without S3_BUCKET an upload is written to disk and served from /uploads', async () => {
-  const bytes = Buffer.from('not really a png, only the declared type is checked');
+  const bytes = PNG;
   const res = await request(app).post('/api/_t/upload').attach('image', bytes, { filename: 'a.png', contentType: 'image/png' });
   assert.equal(res.status, 200);
   const { filename, url } = res.body.data;
@@ -103,6 +104,54 @@ test('deleteUpload ignores anything that is not a stored upload name', async () 
     await deleteUpload('/uploads/..%2Fsrc%2Fserver.js');
     assert.equal(fs.existsSync(file), true);
     assert.equal(fs.existsSync(path.join(env.serverRoot, 'src', 'server.js')), true);
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+});
+
+const sendFile = (buffer, filename, contentType) => request(app).post('/api/_t/upload').attach('image', buffer, { filename, contentType });
+const filesOnDisk = () => fs.readdirSync(env.uploadsDir).filter((f) => f !== '.gitkeep').sort();
+
+test('a PDF renamed to .jpg is refused and leaves nothing on disk', async () => {
+  const before = filesOnDisk();
+  const res = await sendFile(PDF, 'holiday.jpg', 'image/jpeg');
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'VALIDATION');
+  assert.equal(res.body.error.fields.image, 'Must be a JPG, PNG or WebP image');
+  assert.deepEqual(filesOnDisk(), before);
+});
+
+test('a text file that claims to be a PNG is refused and leaves nothing on disk', async () => {
+  const before = filesOnDisk();
+  const res = await sendFile(TEXT, 'notes.png', 'image/png');
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.fields.image, 'Must be a JPG, PNG or WebP image');
+  assert.deepEqual(filesOnDisk(), before);
+});
+
+test('real JPEG, PNG and WebP files are accepted and keep the right extension', async () => {
+  const saved = [];
+  try {
+    for (const [bytes, type, ext] of [[JPEG, 'image/jpeg', '.jpg'], [PNG, 'image/png', '.png'], [WEBP, 'image/webp', '.webp']]) {
+      const res = await sendFile(bytes, `photo${ext}`, type);
+      assert.equal(res.status, 200, type);
+      saved.push(res.body.data.filename);
+      assert.ok(res.body.data.filename.endsWith(ext), `${type} saved as ${res.body.data.filename}`);
+    }
+  } finally {
+    for (const f of saved) fs.rmSync(path.join(env.uploadsDir, f), { force: true });
+  }
+});
+
+test('a real PNG with the wrong extension is accepted and saved as a PNG', async () => {
+  const res = await sendFile(PNG, 'photo.jpg', 'image/jpeg');
+  assert.equal(res.status, 200);
+  const { filename } = res.body.data;
+  const file = path.join(env.uploadsDir, filename);
+  try {
+    assert.match(filename, /^[0-9a-f]{32}\.png$/);
+    assert.deepEqual(fs.readFileSync(file), PNG);
+    assert.equal((await request(app).get(`/uploads/${filename}`)).headers['content-type'], 'image/png');
   } finally {
     fs.rmSync(file, { force: true });
   }

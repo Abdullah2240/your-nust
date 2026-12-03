@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { PDF, PNG, WEBP } from './images.js';
 
 process.env.S3_BUCKET = 'test-bucket';
 process.env.AWS_REGION = 'ap-south-1';
@@ -23,7 +24,7 @@ const app = createApp({
     ok(res, { filename: req.file?.filename ?? null, url: req.file ? uploadUrl(req.file.filename) : null })),
 });
 
-const bytes = Buffer.from('image bytes');
+const bytes = WEBP;
 const upload = (buffer, contentType, filename = 'a.png') =>
   request(app).post('/api/_t/upload').attach('image', buffer, { filename, contentType });
 
@@ -121,4 +122,20 @@ test('a failed S3 delete is logged and does not throw', async () => {
     console.error = original;
   }
   assert.match(logged.join('\n'), /AccessDenied/);
+});
+
+test('a PDF renamed to .jpg never reaches S3', async () => {
+  const res = await upload(PDF, 'image/jpeg', 'holiday.jpg');
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.fields.image, 'Must be a JPG, PNG or WebP image');
+  assert.equal(send.mock.callCount(), 0);
+});
+
+test('a real PNG with the wrong extension is stored in S3 as a PNG', async () => {
+  const res = await upload(PNG, 'image/jpeg', 'photo.jpg');
+  assert.equal(res.status, 200);
+  assert.match(res.body.data.filename, /^[0-9a-f]{32}\.png$/);
+  const command = send.mock.calls[0].arguments[0];
+  assert.equal(command.input.Key, `uploads/${res.body.data.filename}`);
+  assert.equal(command.input.ContentType, 'image/png');
 });
