@@ -5,7 +5,7 @@ import { notify } from '../notifications/notify.js';
 import { User } from '../users/user.model.js';
 import { toContact } from '../users/user.utils.js';
 import { InterestRequest } from './request.model.js';
-import { applyApproval, assertAcceptingRequests } from './request.service.js';
+import { applyApproval, assertAcceptingRequests, assertNotAlreadyAccepted } from './request.service.js';
 import { toRequestJSON } from './request.view.js';
 
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -25,6 +25,13 @@ export async function createRequest(req, res) {
   if (hidden) throw new HttpError(404, 'NOT_FOUND', 'That post does not exist or is no longer available.');
   if (isOwnerOf(target, req.user)) throw new HttpError(403, 'FORBIDDEN', "You can't send a request to your own post.");
 
+  // Checked before "full" or "closed", so a member is told they are already in, not that the team is full.
+  await assertNotAlreadyAccepted({
+    type: targetType,
+    targetId: target._id,
+    kind: target.kind,
+    requesterId: req.user._id,
+  });
   assertAcceptingRequests(targetType, target);
 
   let wanted = 1;
