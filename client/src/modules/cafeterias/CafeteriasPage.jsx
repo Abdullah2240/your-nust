@@ -32,11 +32,13 @@ export default function CafeteriasPage() {
   // Local search text, pushed into the URL after a 250ms pause.
   const [search, setSearch] = useState(q);
   useEffect(() => setSearch(q), [q]);
+  // `params` is in the deps on purpose: a filter click while the timer is pending
+  // restarts it against the new URL, instead of writing back a stale copy (review on PR #6).
   useEffect(() => {
     if (search === q) return undefined;
     const t = setTimeout(() => update({ q: search }), 250);
     return () => clearTimeout(t);
-  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search, q, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = (changes) => {
     const next = new URLSearchParams(params);
@@ -51,10 +53,12 @@ export default function CafeteriasPage() {
   );
   const summary = useApi(() => api.get('/cafeterias/summary'), []);
 
+  // A cafeteria with no dishes has no lastUpdated, so drop the blanks before taking
+  // the newest one (review on PR #6).
   const lastUpdated = (() => {
     if (!summary.data) return null;
     const rows = caf ? summary.data.filter((s) => s.cafeteria === caf) : summary.data;
-    return rows.reduce((latest, s) => (latest && latest > s.lastUpdated ? latest : s.lastUpdated), null);
+    return rows.map((s) => s.lastUpdated).filter(Boolean).sort().at(-1) ?? null;
   })();
 
   return (
@@ -84,7 +88,7 @@ export default function CafeteriasPage() {
         <Select aria-label="Sort" value={sort} onChange={(e) => update({ sort: e.target.value })} options={SORTS} />
       </Toolbar>
       <div className="wrap body">
-        {items.loading && <Spinner label="Loading menus" />}
+        {items.loading && !items.data && <Spinner label="Loading menus" />}
         {items.error && <ErrorState error={items.error} onRetry={items.reload} />}
         {items.data && items.data.length === 0 && (
           <EmptyState title="No dishes match">Try a wider price range.</EmptyState>

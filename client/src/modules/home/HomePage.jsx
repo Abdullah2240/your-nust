@@ -18,9 +18,13 @@ function Section({ query, empty, children }) {
   return children(items, query.data);
 }
 
+// Times go in .mono (contract 5.4).
 function rideWhen(ride) {
-  if (ride.frequency === 'recurring') return `${ride.days.join(', ')} · ${formatTime(ride.time)}`;
-  return ride.departAt ? `${formatDate(ride.departAt)} · ${formatTime(ride.departAt)}` : 'Time to be agreed';
+  if (ride.frequency === 'recurring') {
+    return <>{ride.days.join(', ')} · <span className="mono">{formatTime(ride.time)}</span></>;
+  }
+  if (!ride.departAt) return 'Time to be agreed';
+  return <>{formatDate(ride.departAt)} · <span className="mono">{formatTime(ride.departAt)}</span></>;
 }
 
 export default function HomePage() {
@@ -31,8 +35,10 @@ export default function HomePage() {
   const summary = useApi(() => api.get('/cafeterias/summary'), []);
   const lost = useApi(() => api.get('/lost-found', { status: 'Open', limit: 3 }), []);
   const projects = useApi(() => api.get('/projects', { status: 'Open', limit: 3 }), []);
-  // Carpool is for verified members only, so guests never trigger the call.
-  const rides = useApi(() => (isVerified ? api.get('/carpool', { status: 'Active', limit: 3 }) : Promise.resolve(null)), [isVerified]);
+  // Carpool is for verified members only, so guests never trigger the call. No status
+  // filter: the default keeps the server's "already left" cutoff, so a stale ride nobody
+  // marked Completed stays off Home (review on PR #6).
+  const rides = useApi(() => (isVerified ? api.get('/carpool', { limit: 3 }) : Promise.resolve(null)), [isVerified]);
 
   const dishCount = summary.data?.reduce((total, row) => total + row.itemCount, 0);
 
@@ -108,7 +114,7 @@ export default function HomePage() {
             <Icon name="car" />
             <h2>Carpool</h2>
             <span className="meta">Share rides with members</span>
-            <span className="mono">{isVerified ? (rides.data ? `${rides.data.total} active rides` : '—') : 'Members only'}</span>
+            <span className="mono">{isVerified ? (rides.data ? `${rides.data.total} rides to join` : '—') : 'Members only'}</span>
           </Link>
         </div>
 

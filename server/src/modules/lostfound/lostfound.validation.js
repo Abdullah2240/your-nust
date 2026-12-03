@@ -1,9 +1,16 @@
 import { z } from 'zod';
 import { LOST_CATEGORIES } from '../../lib/constants.js';
 
-// Compares calendar days in UTC, so "today" is always allowed and "tomorrow" never is,
-// whatever the hour the form is submitted at.
-const utcDay = (d) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+// Everyone posting is on campus, so "today" means today in Pakistan (UTC+5, no DST).
+// Between midnight and 5 am PKT the UTC day is still yesterday, and rejecting the date
+// the picker shows would be wrong (review on PR #6).
+const PAKISTAN_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+function endOfTodayInPakistan(now = Date.now()) {
+  const local = new Date(now + PAKISTAN_OFFSET_MS);
+  const endOfDay = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), 23, 59, 59, 999);
+  return endOfDay - PAKISTAN_OFFSET_MS;
+}
 
 const fields = {
   type: z.enum(['Lost', 'Found'], { message: 'Choose whether you lost or found it' }),
@@ -21,7 +28,7 @@ const fields = {
     .max(120, 'Keep the location under 120 characters'),
   date: z.coerce
     .date({ message: 'Pick the date it was lost or found' })
-    .refine((d) => utcDay(d) <= utcDay(new Date()), 'The date cannot be in the future'),
+    .refine((d) => d.getTime() <= endOfTodayInPakistan(), 'The date cannot be in the future'),
   contactMethod: z.enum(['email', 'phone'], { message: 'Choose how to share your contact' }).optional().default('email'),
 };
 

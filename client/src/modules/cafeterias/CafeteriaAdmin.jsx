@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { CAFETERIAS } from '../../lib/constants.js';
 import { formatRs } from '../../lib/format.js';
@@ -19,12 +19,17 @@ export default function CafeteriaAdmin() {
   const [busyId, setBusyId] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Clicking C1 then C2 quickly can land the C1 response last, so only the newest
+  // request is allowed to write to the table (review on PR #6).
+  const latest = useRef(0);
   const load = useCallback(() => {
+    const request = latest.current + 1;
+    latest.current = request;
     setError(null);
     setItems(null);
     api.get('/cafeterias/items', { cafeteria, includeUnavailable: 'true', sort: 'name' })
-      .then(setItems)
-      .catch(setError);
+      .then((rows) => request === latest.current && setItems(rows))
+      .catch((err) => request === latest.current && setError(err));
   }, [cafeteria]);
 
   useEffect(() => {

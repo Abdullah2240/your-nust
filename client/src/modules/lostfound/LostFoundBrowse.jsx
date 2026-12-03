@@ -29,11 +29,13 @@ export default function LostFoundBrowse() {
   // Local search text, pushed into the URL after a 250ms pause.
   const [search, setSearch] = useState(q);
   useEffect(() => setSearch(q), [q]);
+  // `params` is in the deps on purpose: a filter click while the timer is pending
+  // restarts it against the new URL, instead of writing back a stale copy (review on PR #6).
   useEffect(() => {
     if (search === q) return undefined;
     const t = setTimeout(() => update({ q: search }), 250);
     return () => clearTimeout(t);
-  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [search, q, params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Any filter change goes back to page 1.
   const update = (changes) => {

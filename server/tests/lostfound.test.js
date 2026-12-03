@@ -15,7 +15,10 @@ const PNG = Buffer.from(
   'base64',
 );
 const DAY = 24 * 60 * 60 * 1000;
-const isoDay = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
+const PAKISTAN_OFFSET_MS = 5 * 60 * 60 * 1000;
+// A calendar day as Pakistan sees it, which is what the server judges dates against.
+const isoDay = (offsetDays) =>
+  new Date(Date.now() + PAKISTAN_OFFSET_MS + offsetDays * DAY).toISOString().slice(0, 10);
 
 let ayesha;
 let bilal;
@@ -125,12 +128,29 @@ test('a photo is stored under /uploads; oversized and non-image files are refuse
   assert.deepEqual(names(list), ['Blue Jansport backpack']);
 });
 
+test('a post that fails validation leaves no photo behind (review on PR #6)', async () => {
+  const agent = await agentFor(ayesha);
+  const before = fs.readdirSync(env.uploadsDir);
+
+  // The upload runs before validation, so this one is stored and then has to be cleaned up.
+  const rejected = await postForm(agent, body({ date: isoDay(1) }), { buffer: PNG, options: 'a.png' });
+  assert.equal(rejected.status, 400);
+  assert.ok(rejected.body.error.fields.date);
+
+  assert.deepEqual(fs.readdirSync(env.uploadsDir), before);
+});
+
 test('validation: a future date, missing fields and a bad category all return field errors', async () => {
   const agent = await agentFor(ayesha);
 
   const future = await agent.post('/api/lost-found').send(body({ date: isoDay(1) }));
   assert.equal(future.status, 400);
   assert.ok(future.body.error.fields.date);
+
+  // Today in Pakistan is always allowed, including between midnight and 5 am when the
+  // UTC day is still yesterday (review on PR #6).
+  const todayPkt = await agent.post('/api/lost-found').send(body({ itemName: 'Today item', date: isoDay(0) }));
+  assert.equal(todayPkt.status, 201);
 
   const empty = await agent.post('/api/lost-found').send({});
   assert.equal(empty.status, 400);
@@ -210,6 +230,13 @@ test('a removed listing disappears everywhere except for its owner, an admin and
   const stranger = await request(app).get(`/api/lost-found/${calculator._id}`);
   assert.equal(stranger.status, 404);
 
+  // Not just guests: a signed-in member who does not own it is refused too (review on PR #6).
+  const memberAgent = await agentFor(bilal);
+  const member = await memberAgent.get(`/api/lost-found/${calculator._id}`);
+  assert.equal(member.status, 404);
+  const memberList = await memberAgent.get('/api/lost-found');
+  assert.ok(!memberList.body.data.items.some((i) => i.itemName === 'Black Casio calculator'));
+
   const ownerAgent = await agentFor(ayesha);
   const owner = await ownerAgent.get(`/api/lost-found/${calculator._id}`);
   assert.equal(owner.status, 200);
@@ -241,9 +268,14 @@ test('resolving: the owner can, a stranger gets 403, a guest gets 401, and it is
   assert.equal(first.status, 200);
   assert.equal(first.body.data.status, 'Resolved');
 
+  const afterFirst = await LostItem.findById(calculator._id);
+
   const again = await ownerAgent.patch(`/api/lost-found/${calculator._id}/resolve`);
   assert.equal(again.status, 200);
   assert.equal(again.body.data.status, 'Resolved');
+  // Idempotent means it does not write at all the second time (review on PR #6).
+  const afterSecond = await LostItem.findById(calculator._id);
+  assert.equal(afterSecond.updatedAt.getTime(), afterFirst.updatedAt.getTime());
 });
 
 test('deleting: a stranger gets 403; the owner removes the listing and its photo', async () => {
