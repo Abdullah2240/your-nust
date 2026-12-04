@@ -1,6 +1,6 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor } from './helpers.js';
+import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor, interleave } from './helpers.js';
 import { Ride } from '../src/modules/carpool/ride.model.js';
 import { Notification } from '../src/modules/notifications/notification.model.js';
 import { InterestRequest } from '../src/modules/requests/request.model.js';
@@ -159,4 +159,41 @@ test('cancelling or completing a ride notifies riders whose requests were accept
   assert.equal(res.status, 200);
   assert.equal(await Notification.countDocuments({ user: rider._id, type: 'status_update' }), 1);
   assert.equal(await Notification.countDocuments({ user: pendingRider._id, type: 'status_update' }), 0);
+});
+
+test('a seat edit that races an approval is refused, and status still matches seats', async () => {
+  const owner = await createUser();
+  const ride = await makeRide(owner); // 2 seats
+  const a = await agentFor(owner);
+  const restore = interleave(Ride, 'findOneAndUpdate', {
+    before: () => Ride.updateOne({ _id: ride._id }, { $inc: { seats: -1 } }),
+  });
+  const res = await a.patch(`/api/carpool/${ride.id}`).send({ seats: 3 });
+  restore();
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.message, 'Someone just joined this ride. Reload and try again.');
+  const stored = await Ride.findById(ride.id);
+  assert.equal(stored.seats, 1);
+  assert.equal(stored.status, 'Active');
+});
+
+test('cancel wins even if an approval lands first', async () => {
+  const owner = await createUser();
+  const ride = await makeRide(owner);
+  const a = await agentFor(owner);
+  const restore = interleave(Ride, 'findOneAndUpdate', {
+    before: () => Ride.updateOne({ _id: ride._id }, { seats: 0, status: 'Full' }),
+  });
+  const res = await a.patch(`/api/carpool/${ride.id}`).send({ status: 'Cancelled' });
+  restore();
+  assert.equal(res.status, 200);
+  assert.equal((await Ride.findById(ride.id)).status, 'Cancelled');
+});
+
+test('seat edit reopens a full ride, and 0 seats makes it full', async () => {
+  const owner = await createUser();
+  const ride = await makeRide(owner, { seats: 0, status: 'Full' });
+  const a = await agentFor(owner);
+  assert.equal((await a.patch(`/api/carpool/${ride.id}`).send({ seats: 2 })).body.data.status, 'Active');
+  assert.equal((await a.patch(`/api/carpool/${ride.id}`).send({ seats: 0 })).body.data.status, 'Full');
 });

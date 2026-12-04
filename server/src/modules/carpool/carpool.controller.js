@@ -89,45 +89,61 @@ export async function updateRide(req, res) {
   }
 
   const { status, seats, notes } = req.body;
-  if (notes !== undefined) ride.notes = notes;
-  if (seats !== undefined) ride.seats = seats;
-  if (ride.kind === 'offer') {
-    // For an offer, "Full" means no seats left, so the two always agree.
-    if (status === 'Full') {
-      ride.seats = 0;
-      ride.status = 'Full';
-    } else if (status === 'Active') {
-      if (ride.seats === 0) {
-        const message = 'Add at least one free seat before reopening this ride.';
-        throw new HttpError(400, 'VALIDATION', message, { status: message, seats: message });
+  let saved;
+  if (status === 'Cancelled' || status === 'Completed') {
+    // Closing a ride only needs it to still be open; a seat taken meanwhile doesn't matter.
+    saved = await Ride.findOneAndUpdate(
+      { _id: ride._id, status: { $in: ['Active', 'Full'] } },
+      { $set: { status, ...(notes !== undefined && { notes }) } },
+      { returnDocument: 'after' },
+    );
+    if (!saved) throw new HttpError(409, 'CONFLICT', 'This ride was already closed.');
+  } else {
+    const loaded = { seats: ride.seats, status: ride.status };
+    const next = { seats: seats ?? ride.seats, status: ride.status, notes: notes ?? ride.notes };
+    if (ride.kind === 'offer') {
+      // For an offer, "Full" means no seats left, so the two always agree.
+      if (status === 'Full') {
+        next.seats = 0;
+        next.status = 'Full';
+      } else if (status === 'Active') {
+        if (next.seats === 0) {
+          const message = 'Add at least one free seat before reopening this ride.';
+          throw new HttpError(400, 'VALIDATION', message, { status: message, seats: message });
+        }
+        next.status = 'Active';
+      } else {
+        // The owner didn't send a status, so let the seat count decide.
+        next.status = next.seats === 0 ? 'Full' : 'Active';
       }
-      ride.status = 'Active';
     } else if (status) {
-      ride.status = status; // Completed or Cancelled
-    } else {
-      // The owner didn't send a status, so let the seat count decide.
-      ride.status = ride.seats === 0 ? 'Full' : 'Active';
+      next.status = status;
     }
-  } else if (status) {
-    ride.status = status;
+    // Save only if nobody took a seat since we read the ride; otherwise the owner reloads.
+    saved = await Ride.findOneAndUpdate(
+      { _id: ride._id, seats: loaded.seats, status: loaded.status },
+      { $set: next },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!saved) throw new HttpError(409, 'CONFLICT', 'Someone just joined this ride. Reload and try again.');
   }
-  await ride.save();
+  await saved.populate('owner');
 
   if (status === 'Cancelled' || status === 'Completed') {
-    const approved = await InterestRequest.find({ targetType: 'carpool', targetId: ride._id, status: 'approved' });
+    const approved = await InterestRequest.find({ targetType: 'carpool', targetId: saved._id, status: 'approved' });
     await Promise.all(
       approved.map((r) =>
         notify({
           userId: r.requester,
           type: 'status_update',
-          title: `Ride ${ride.displayTitle} was ${status === 'Cancelled' ? 'cancelled' : 'completed'}`.slice(0, 190),
+          title: `Ride ${saved.displayTitle} was ${status === 'Cancelled' ? 'cancelled' : 'completed'}`.slice(0, 190),
           body: status === 'Cancelled' ? 'The poster cancelled this ride.' : 'The poster marked this ride as completed.',
-          link: `/carpool/${ride.id}`,
+          link: `/carpool/${saved.id}`,
         }),
       ),
     );
   }
-  ok(res, toRideJSON(ride, req.user));
+  ok(res, toRideJSON(saved, req.user));
 }
 
 // GET /api/carpool/admin/pending
