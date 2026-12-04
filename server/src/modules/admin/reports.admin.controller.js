@@ -37,28 +37,32 @@ export async function listReports(req, res) {
 
 // PATCH /api/admin/reports/:id { action: 'dismiss' | 'remove' }
 export async function decideReport(req, res) {
-  const report = mongoose.isValidObjectId(req.params.id) ? await Report.findById(req.params.id) : null;
-  if (!report) throw new HttpError(404, 'NOT_FOUND', 'Report not found');
-  if (report.status !== 'open') throw new HttpError(409, 'CONFLICT', 'This report has already been reviewed.');
-
   const reviewed = { reviewedBy: req.user._id, reviewedAt: new Date() };
-
-  if (req.body.action === 'dismiss') {
-    Object.assign(report, { status: 'dismissed', ...reviewed });
-    await report.save();
-    return ok(res, report);
+  const status = req.body.action === 'dismiss' ? 'dismissed' : 'actioned';
+  // Claim the report in one write before acting, so two admins can't decide it differently.
+  const report = mongoose.isValidObjectId(req.params.id)
+    ? await Report.findOneAndUpdate({ _id: req.params.id, status: 'open' }, { $set: { status, ...reviewed } }, { returnDocument: 'after' })
+    : null;
+  if (!report) {
+    const exists = mongoose.isValidObjectId(req.params.id) && (await Report.exists({ _id: req.params.id }));
+    if (!exists) throw new HttpError(404, 'NOT_FOUND', 'Report not found');
+    throw new HttpError(409, 'CONFLICT', 'This report has already been reviewed.');
   }
+  if (status === 'dismissed') return ok(res, report);
 
   const target = await getTarget(report.targetType, report.targetId);
-  if (target && !target.isRemoved) {
-    await target.constructor.updateOne({ _id: target._id }, { $set: { isRemoved: true } });
-    await notify({
-      userId: target.owner,
-      type: 'moderation',
-      title: 'Your post was removed by a moderator',
-      body: `"${target.displayTitle ?? 'Your post'}" was reported and removed. Contact the admins if you think this is a mistake.`,
-      link: TARGETS[report.targetType].path(String(target._id)),
-    });
+  if (target) {
+    // Only the call that actually removes the post tells the owner.
+    const removed = await target.constructor.updateOne({ _id: target._id, isRemoved: false }, { $set: { isRemoved: true } });
+    if (removed.modifiedCount) {
+      await notify({
+        userId: target.owner,
+        type: 'moderation',
+        title: 'Your post was removed by a moderator',
+        body: `"${target.displayTitle ?? 'Your post'}" was reported and removed. Contact the admins if you think this is a mistake.`,
+        link: TARGETS[report.targetType].path(String(target._id)),
+      });
+    }
   }
   await Report.updateMany(
     { targetType: report.targetType, targetId: report.targetId, status: 'open' },
