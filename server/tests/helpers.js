@@ -8,6 +8,7 @@
 //     const res = await request(app).post('/api/lost-found').send({});
 //     assert.equal(res.status, 401);
 //   });
+import { mock } from 'node:test';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -69,4 +70,21 @@ export async function agentFor(user, targetApp = app) {
   const res = await agent.post('/api/auth/login').send({ email: user.email, password: PASSWORD });
   if (res.status !== 200) throw new Error(`agentFor login failed: ${res.status} ${JSON.stringify(res.body)}`);
   return agent;
+}
+
+// Makes a race happen on purpose: on the FIRST call of model[method], runs `before()`, then the
+// real call, then `after(result)`. Later calls pass straight through. Returns restore().
+// Code under test must await the call (no chained .populate()), because the wrapper returns a promise.
+export function interleave(model, method, { before, after } = {}) {
+  const original = model[method];
+  let fired = false;
+  const m = mock.method(model, method, async function wrapped(...args) {
+    if (fired) return original.apply(this, args);
+    fired = true;
+    if (before) await before();
+    const result = await original.apply(this, args);
+    if (after) await after(result);
+    return result;
+  });
+  return () => m.mock.restore();
 }

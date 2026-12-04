@@ -2,7 +2,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { request, startTestDb, stopTestDb } from './helpers.js';
+import { interleave, request, startTestDb, stopTestDb } from './helpers.js';
+import { User } from '../src/modules/users/user.model.js';
 import { createApp } from '../src/app.js';
 import { HttpError, paginate } from '../src/lib/http.js';
 import { escapeRegex } from '../src/lib/regex.js';
@@ -93,4 +94,16 @@ test('paginate pages results and caps limit at 50', async () => {
 test('getTarget returns null for unknown types and bad ids', async () => {
   assert.equal(await getTarget('nope', new mongoose.Types.ObjectId()), null);
   assert.equal(await getTarget('project', 'not-an-id'), null);
+});
+
+test('interleave runs a competing write before and after the first call only', async () => {
+  const order = [];
+  const restore = interleave(User, 'findOne', {
+    before: async () => order.push('before'),
+    after: async () => order.push('after'),
+  });
+  await User.findOne({});
+  await User.findOne({});
+  restore();
+  assert.deepEqual(order, ['before', 'after']);
 });
