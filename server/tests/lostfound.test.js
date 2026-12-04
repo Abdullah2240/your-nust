@@ -1,5 +1,5 @@
 // Lost & Found module tests (Part B). FR-7 to FR-12, NFR-5.
-import { before, after, beforeEach, test } from 'node:test';
+import { before, after, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -138,6 +138,24 @@ test('a post that fails validation leaves no photo behind (review on PR #6)', as
   assert.ok(rejected.body.error.fields.date);
 
   assert.deepEqual(fs.readdirSync(env.uploadsDir), before);
+});
+
+test('an error after the listing is saved keeps its photo', async () => {
+  const agent = await agentFor(ayesha);
+  const before = new Set(fs.readdirSync(env.uploadsDir));
+  const populate = mock.method(LostItem.prototype, 'populate', async () => {
+    throw new Error('database hiccup');
+  });
+  try {
+    const res = await postForm(agent, body(), { buffer: PNG, options: 'a.png' });
+    assert.equal(res.status, 500);
+  } finally {
+    populate.mock.restore();
+  }
+  const saved = await LostItem.findOne({ itemName: 'Blue Jansport backpack' });
+  assert.ok(saved?.imageUrl, 'the listing was saved with a photo');
+  const added = fs.readdirSync(env.uploadsDir).filter((f) => !before.has(f));
+  assert.deepEqual(added, [path.basename(saved.imageUrl)], 'and the photo is still there');
 });
 
 test('validation: a future date, missing fields and a bad category all return field errors', async () => {

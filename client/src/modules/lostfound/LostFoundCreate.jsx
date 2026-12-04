@@ -8,14 +8,10 @@ import { useToast } from '../../components/Toast.jsx';
 import { Button, Card, Field, Input, PageHead, Segmented, Select, Textarea } from '../../components/ui.jsx';
 import './lostfound.css';
 
-// Today as the phone shows it, built from local parts. toISOString() would hand back
-// yesterday between midnight and 5 am in Pakistan (review on PR #6).
-const today = () => {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-};
+// Today in Pakistan (UTC+5, no DST), the same day the server checks against, whatever time zone
+// or clock the phone is set to.
+const PAKISTAN_OFFSET_MS = 5 * 60 * 60 * 1000;
+const today = () => new Date(Date.now() + PAKISTAN_OFFSET_MS).toISOString().slice(0, 10);
 
 export default function LostFoundCreate() {
   const navigate = useNavigate();

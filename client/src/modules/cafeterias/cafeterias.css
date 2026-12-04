@@ -44,6 +44,12 @@
   cursor: progress;
 }
 
+/* Previous results while the next filter loads. */
+.stale {
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+
 /* At Part A's table breakpoint the rows turn into stacked cards (NFR-3). */
 @media (max-width: 760px) {
   .menu-table thead {

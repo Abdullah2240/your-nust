@@ -74,7 +74,11 @@ async function verifyImage(file) {
       file.path = newPath;
     }
   } catch (err) {
-    if (file.path) await fs.promises.rm(file.path, { force: true });
+    // A failed clean-up must not hide the real reason (for example "not an image").
+    if (file.path) {
+      await fs.promises.rm(file.path, { force: true }).catch((rmErr) =>
+        console.error(`Could not delete refused upload ${file.filename}:`, rmErr.message));
+    }
     throw err;
   }
 }

@@ -95,10 +95,15 @@ export default function CafeteriasPage() {
         )}
         {items.data && items.data.length > 0 && (
           <>
-            <p className="count">
-              {items.data.length} {items.data.length === 1 ? 'dish' : 'dishes'} {caf ? `in ${caf}` : 'across C1 to C4'}
+            <p className="count" aria-live="polite">
+              {items.loading
+                ? 'Loading menus…'
+                : `${items.data.length} ${items.data.length === 1 ? 'dish' : 'dishes'} ${caf ? `in ${caf}` : 'across C1 to C4'}`}
             </p>
-            <MenuTable items={items.data} />
+            {/* The previous results stay while the next ones load, dimmed so they are not read as the new filter's. */}
+            <div className={items.loading ? 'stale' : undefined} aria-busy={items.loading}>
+              <MenuTable items={items.data} />
+            </div>
             {lastUpdated && (
               <p className="meta prices-updated">Prices last updated <span className="mono">{formatDate(lastUpdated)}</span></p>
             )}

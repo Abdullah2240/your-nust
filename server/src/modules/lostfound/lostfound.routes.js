@@ -11,8 +11,9 @@ const router = Router();
 // The photo is stored before validation runs, so a rejected post would leave the file
 // behind (on disk in development, in the bucket in production). Clean it up, then pass
 // the original error on untouched.
-function dropOrphanUpload(err, req, _res, next) {
-  if (!req.file) return next(err);
+// Once the listing is saved it points at the photo, so a later error must not delete it.
+function dropOrphanUpload(err, req, res, next) {
+  if (!req.file || res.locals.uploadSaved) return next(err);
   // deleteUpload never throws, and the error is passed on either way.
   return Promise.resolve(deleteUpload(uploadUrl(req.file.filename))).finally(() => next(err));
 }

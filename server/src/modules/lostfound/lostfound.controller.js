@@ -91,6 +91,7 @@ export async function createItem(req, res) {
     owner: req.user._id,
     status: 'Open',
   });
+  res.locals.uploadSaved = true; // the listing now owns the photo (see dropOrphanUpload)
   await item.populate('owner');
   ok(res, toItemJSON(item, req.user), 201);
 }
