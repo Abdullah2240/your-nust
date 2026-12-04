@@ -2,6 +2,12 @@
 import mongoose from 'mongoose';
 import { HttpError } from '../lib/http.js';
 
+const OUTAGE_ERRORS = ['MongoServerSelectionError', 'MongoNetworkError', 'MongoNotConnectedError', 'MongoNetworkTimeoutError'];
+// The database can't be reached (down, restarting, or Mongoose gave up buffering a query).
+function isDatabaseOutage(err) {
+  return OUTAGE_ERRORS.includes(err?.name) || /buffering timed out/.test(err?.message ?? '');
+}
+
 export function notFound(req, _res, next) {
   next(new HttpError(404, 'NOT_FOUND', `No route for ${req.method} ${req.path}`));
 }
@@ -22,6 +28,9 @@ export function errorHandler(err, _req, res, _next) {
   } else if (err instanceof mongoose.Error.CastError) {
     status = 404;
     error = { code: 'NOT_FOUND', message: 'Not found' };
+  } else if (isDatabaseOutage(err)) {
+    status = 503;
+    error = { code: 'UNAVAILABLE', message: 'The service is briefly unavailable. Please try again in a minute.' };
   } else if (err?.code === 11000) {
     status = 409;
     error = { code: 'CONFLICT', message: 'That already exists.' };

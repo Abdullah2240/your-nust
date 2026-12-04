@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import mongoose from 'mongoose';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
@@ -37,7 +38,11 @@ export function createApp({ extraRoutes } = {}) {
   if (!env.s3Bucket) app.use('/uploads', express.static(env.uploadsDir, { fallthrough: false, index: false }));
   app.use('/api', sameOrigin, loadUser);
 
-  app.get('/api/health', (_req, res) => ok(res, { status: 'up' }));
+  // Also used by the Docker HEALTHCHECK: unhealthy while the database is unreachable.
+  app.get('/api/health', (_req, res) => {
+    if (mongoose.connection.readyState === 1) return ok(res, { status: 'up', db: 'up' });
+    return res.status(503).json({ ok: false, error: { code: 'UNAVAILABLE', message: 'Database not connected' } });
+  });
   registerModules(app);
   if (extraRoutes) extraRoutes(app);
   app.use('/api', notFound);

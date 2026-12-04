@@ -24,7 +24,7 @@ after(stopTestDb);
 test('GET /api/health returns the success envelope', async () => {
   const res = await request(app).get('/api/health');
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { ok: true, data: { status: 'up' } });
+  assert.deepEqual(res.body, { ok: true, data: { status: 'up', db: 'up' } });
 });
 
 test('unknown API route returns 404 NOT_FOUND envelope', async () => {
