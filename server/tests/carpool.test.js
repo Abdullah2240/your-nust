@@ -245,3 +245,18 @@ test('the list counts in the database instead of loading every ride', async () =
   assert.equal(res.body.data.total, 3);
   assert.ok(calls >= 1);
 });
+
+test('two admins deciding one recurring ride: the second gets 409 and sends no notification', async () => {
+  const owner = await createUser();
+  const ride = await makeRide(owner, { frequency: 'recurring', departAt: undefined, days: ['Mon'], time: '08:00', approval: 'pending' });
+  const admin = await agentFor(await createAdmin());
+  const restore = interleave(Ride, 'findOneAndUpdate', {
+    before: () => Ride.updateOne({ _id: ride._id }, { approval: 'approved' }),
+  });
+  const res = await admin.patch(`/api/carpool/${ride.id}/approval`).send({ decision: 'rejected', reason: 'Route is too vague.' });
+  restore();
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.message, 'This ride has already been reviewed.');
+  assert.equal((await Ride.findById(ride.id)).approval, 'approved');
+  assert.equal(await Notification.countDocuments({ user: owner._id, type: 'post_rejected' }), 0);
+});

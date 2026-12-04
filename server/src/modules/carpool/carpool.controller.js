@@ -179,14 +179,21 @@ export async function pendingRides(req, res) {
 
 // PATCH /api/carpool/:id/approval  (admin)
 export async function decideRide(req, res) {
-  const ride = await findRide(req.params.id);
-  if (!ride || ride.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That ride does not exist.');
-  if (ride.approval !== 'pending') throw new HttpError(409, 'CONFLICT', 'This ride has already been reviewed.');
-
   const { decision, reason } = req.body;
-  ride.approval = decision;
-  ride.rejectionReason = decision === 'rejected' ? reason : '';
-  await ride.save();
+  // Claim the decision in one write, so two admins can't both decide it.
+  const ride = mongoose.isValidObjectId(req.params.id)
+    ? await Ride.findOneAndUpdate(
+      { _id: req.params.id, approval: 'pending', isRemoved: false },
+      { $set: { approval: decision, rejectionReason: decision === 'rejected' ? reason : '' } },
+      { returnDocument: 'after' },
+    )
+    : null;
+  if (!ride) {
+    const existing = await findRide(req.params.id);
+    if (!existing || existing.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That ride does not exist.');
+    throw new HttpError(409, 'CONFLICT', 'This ride has already been reviewed.');
+  }
+  await ride.populate('owner');
 
   await notify({
     userId: ride.owner._id,
