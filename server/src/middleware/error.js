@@ -28,6 +28,14 @@ export function errorHandler(err, _req, res, _next) {
   } else if (err instanceof mongoose.Error.CastError) {
     status = 404;
     error = { code: 'NOT_FOUND', message: 'Not found' };
+  } else if (err instanceof mongoose.Error.VersionError) {
+    // Two saves of the same document raced; the later one lost.
+    status = 409;
+    error = { code: 'CONFLICT', message: 'This was changed by someone else. Reload and try again.' };
+  } else if (err instanceof mongoose.Error.DocumentNotFoundError) {
+    // The document was deleted between reading it and saving it.
+    status = 404;
+    error = { code: 'NOT_FOUND', message: 'Not found' };
   } else if (isDatabaseOutage(err)) {
     status = 503;
     error = { code: 'UNAVAILABLE', message: 'The service is briefly unavailable. Please try again in a minute.' };

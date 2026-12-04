@@ -14,6 +14,8 @@ const app = createApp({
   extraRoutes: (a) => {
     a.get('/api/_t/conflict', () => { throw new HttpError(409, 'CONFLICT', 'Taken'); });
     a.get('/api/_t/boom', () => { throw new Error('boom'); });
+    a.get('/api/_t/version', () => { throw new mongoose.Error.VersionError({ _doc: { _id: 1 } }, 0, []); });
+    a.get('/api/_t/gone', () => { throw new mongoose.Error.DocumentNotFoundError('{"_id":1}', 'Thing'); });
     a.post('/api/_t/price', validate(z.object({ price: z.number().positive() })), (req, res) => res.json({ ok: true }));
   },
 });
@@ -106,4 +108,11 @@ test('interleave runs a competing write before and after the first call only', a
   await User.findOne({});
   restore();
   assert.deepEqual(order, ['before', 'after']);
+});
+
+test('version conflicts are 409 and missing documents are 404', async () => {
+  const v = await request(app).get('/api/_t/version');
+  assert.equal(v.status, 409);
+  assert.equal(v.body.error.message, 'This was changed by someone else. Reload and try again.');
+  assert.equal((await request(app).get('/api/_t/gone')).status, 404);
 });
