@@ -30,16 +30,33 @@ export async function listRides(req, res) {
   // unless someone asks for finished rides (Completed or Cancelled).
   if (!status || status === 'Active' || status === 'Full') oneTimeFilter.departAt = { $gte: new Date(Date.now() - TWO_HOURS) };
 
-  const [oneTime, recurring] = await Promise.all([
-    frequency === 'recurring' ? [] : Ride.find(oneTimeFilter).sort({ departAt: 1 }).populate('owner'),
-    frequency === 'one-time' ? [] : Ride.find({ ...base, frequency: 'recurring' }).sort({ createdAt: -1 }).populate('owner'),
-  ]);
-
-  const all = [...oneTime, ...recurring];
+  const recurringFilter = { ...base, frequency: 'recurring' };
   const safeLimit = Math.min(Math.max(Number(limit) || 12, 1), 50);
   const safePage = Math.max(Number(page) || 1, 1);
-  const items = all.slice((safePage - 1) * safeLimit, safePage * safeLimit).map((r) => toRideJSON(r, req.user));
-  ok(res, { items, total: all.length, page: safePage, pages: Math.max(Math.ceil(all.length / safeLimit), 1) });
+
+  // One-time rides come first (soonest departure), then recurring ones (newest first). Count
+  // both, then fetch only the rides on this page, so the work doesn't grow with the total.
+  const [oneTimeCount, recurringCount] = await Promise.all([
+    frequency === 'recurring' ? 0 : Ride.countDocuments(oneTimeFilter),
+    frequency === 'one-time' ? 0 : Ride.countDocuments(recurringFilter),
+  ]);
+  const start = (safePage - 1) * safeLimit;
+  const fromOneTime = Math.max(0, Math.min(safeLimit, oneTimeCount - start));
+  const oneTime = fromOneTime
+    ? await Ride.find(oneTimeFilter).sort({ departAt: 1, _id: 1 }).skip(start).limit(fromOneTime).populate('owner')
+    : [];
+  const fromRecurring = safeLimit - oneTime.length;
+  const recurring = recurringCount && fromRecurring
+    ? await Ride.find(recurringFilter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(Math.max(0, start - oneTimeCount))
+      .limit(fromRecurring)
+      .populate('owner')
+    : [];
+
+  const total = oneTimeCount + recurringCount;
+  const items = [...oneTime, ...recurring].map((r) => toRideJSON(r, req.user));
+  ok(res, { items, total, page: safePage, pages: Math.max(Math.ceil(total / safeLimit), 1) });
 }
 
 // GET /api/carpool/mine
@@ -58,7 +75,14 @@ export async function getRide(req, res) {
 }
 
 // POST /api/carpool
+const MAX_OPEN_RIDES = 5;
+
 export async function createRide(req, res) {
+  // Rides go live without review, so one member can't flood the list.
+  const open = await Ride.countDocuments({ owner: req.user._id, isRemoved: false, status: { $in: ['Active', 'Full'] } });
+  if (open >= MAX_OPEN_RIDES) {
+    throw new HttpError(409, 'CONFLICT', `You already have ${MAX_OPEN_RIDES} open rides. Complete or cancel one first.`);
+  }
   const body = req.body;
   const recurringRide = body.frequency === 'recurring';
   const ride = await Ride.create({

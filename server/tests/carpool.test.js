@@ -1,4 +1,5 @@
 import { after, before, beforeEach, test } from 'node:test';
+import { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor, interleave } from './helpers.js';
 import { Ride } from '../src/modules/carpool/ride.model.js';
@@ -196,4 +197,51 @@ test('seat edit reopens a full ride, and 0 seats makes it full', async () => {
   const a = await agentFor(owner);
   assert.equal((await a.patch(`/api/carpool/${ride.id}`).send({ seats: 2 })).body.data.status, 'Active');
   assert.equal((await a.patch(`/api/carpool/${ride.id}`).send({ seats: 0 })).body.data.status, 'Full');
+});
+
+test('list pages across one-time then recurring rides with no gaps', async () => {
+  const owner = await createUser();
+  for (let i = 1; i <= 7; i += 1) {
+    await makeRide(owner, { origin: `One ${i}`, departAt: new Date(Date.now() + i * 3600 * 1000) });
+  }
+  for (let i = 1; i <= 5; i += 1) {
+    await makeRide(owner, {
+      origin: `Rec ${i}`, frequency: 'recurring', departAt: undefined, days: ['Mon'], time: '08:00',
+      createdAt: new Date(Date.now() - (10 - i) * 60000), // Rec 5 is the newest
+    });
+  }
+  const a = await agentFor(await createUser());
+  const page = async (n) => (await a.get(`/api/carpool?limit=5&page=${n}`)).body.data;
+  const p2 = await page(2);
+  assert.equal(p2.total, 12);
+  assert.deepEqual(p2.items.map((r) => r.origin), ['One 6', 'One 7', 'Rec 5', 'Rec 4', 'Rec 3']);
+  assert.deepEqual((await page(3)).items.map((r) => r.origin), ['Rec 2', 'Rec 1']);
+});
+
+test('a member can have at most 5 open rides', async () => {
+  const a = await agentFor(await createUser());
+  const ids = [];
+  for (let i = 0; i < 5; i += 1) {
+    const res = await a.post('/api/carpool').send(oneTime({ origin: `Cap ${i}` }));
+    assert.equal(res.status, 201);
+    ids.push(res.body.data.id);
+  }
+  const sixth = await a.post('/api/carpool').send(oneTime({ origin: 'Cap 5' }));
+  assert.equal(sixth.status, 409);
+  assert.equal(sixth.body.error.message, 'You already have 5 open rides. Complete or cancel one first.');
+  await a.patch(`/api/carpool/${ids[0]}`).send({ status: 'Cancelled' });
+  assert.equal((await a.post('/api/carpool').send(oneTime({ origin: 'Cap 6' }))).status, 201);
+});
+
+test('the list counts in the database instead of loading every ride', async () => {
+  const owner = await createUser();
+  for (let i = 0; i < 3; i += 1) await makeRide(owner, { origin: `Count ${i}` });
+  const a = await agentFor(await createUser());
+  const count = mock.method(Ride, 'countDocuments');
+  const res = await a.get('/api/carpool?limit=1');
+  const calls = count.mock.callCount();
+  count.mock.restore();
+  assert.equal(res.body.data.items.length, 1);
+  assert.equal(res.body.data.total, 3);
+  assert.ok(calls >= 1);
 });
