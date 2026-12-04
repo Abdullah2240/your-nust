@@ -260,3 +260,14 @@ test('two admins deciding one recurring ride: the second gets 409 and sends no n
   assert.equal((await Ride.findById(ride.id)).approval, 'approved');
   assert.equal(await Notification.countDocuments({ user: owner._id, type: 'post_rejected' }), 0);
 });
+
+test('rides that already left or were rejected do not count towards the open-ride cap', async () => {
+  const driver = await createUser();
+  for (let i = 0; i < 4; i += 1) {
+    await makeRide(driver, { origin: `Old ${i}`, departAt: new Date(Date.now() - (i + 1) * 86400000) }); // never marked Completed
+  }
+  await makeRide(driver, { frequency: 'recurring', departAt: undefined, days: ['Tue'], time: '09:00', approval: 'rejected' });
+  await makeRide(driver, { origin: 'Tomorrow' });
+  const a = await agentFor(driver);
+  assert.equal((await a.post('/api/carpool').send(oneTime({ origin: 'New one' }))).status, 201);
+});

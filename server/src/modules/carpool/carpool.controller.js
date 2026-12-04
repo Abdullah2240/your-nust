@@ -79,7 +79,14 @@ const MAX_OPEN_RIDES = 5;
 
 export async function createRide(req, res) {
   // Rides go live without review, so one member can't flood the list.
-  const open = await Ride.countDocuments({ owner: req.user._id, isRemoved: false, status: { $in: ['Active', 'Full'] } });
+  // Count only rides the list would still show: not rejected, and one-time rides that haven't left.
+  const open = await Ride.countDocuments({
+    owner: req.user._id,
+    isRemoved: false,
+    approval: { $ne: 'rejected' },
+    status: { $in: ['Active', 'Full'] },
+    $or: [{ frequency: 'recurring' }, { departAt: { $gte: new Date(Date.now() - TWO_HOURS) } }],
+  });
   if (open >= MAX_OPEN_RIDES) {
     throw new HttpError(409, 'CONFLICT', `You already have ${MAX_OPEN_RIDES} open rides. Complete or cancel one first.`);
   }
