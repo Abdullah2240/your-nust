@@ -99,11 +99,20 @@ export async function createItem(req, res) {
 // PATCH /api/lost-found/:id/resolve (owner). Resolving twice changes nothing.
 export async function resolveItem(req, res) {
   const item = await findOwnItem(req);
-  if (item.status !== 'Resolved') {
-    item.status = 'Resolved';
-    await item.save();
+  if (item.status === 'Resolved') return ok(res, toItemJSON(item, req.user));
+  // One write, so an owner deleting it at the same moment gets a clean 404 instead of a 500.
+  const resolved = await LostItem.findOneAndUpdate(
+    { _id: item._id, isRemoved: false, status: 'Open' },
+    { $set: { status: 'Resolved' } },
+    { returnDocument: 'after' },
+  );
+  if (resolved) {
+    await resolved.populate('owner');
+    return ok(res, toItemJSON(resolved, req.user));
   }
-  ok(res, toItemJSON(item, req.user));
+  const current = await findItem(req.params.id); // resolved by another tab, or deleted meanwhile
+  if (!current) throw new HttpError(404, 'NOT_FOUND', "This listing was removed or doesn't exist.");
+  return ok(res, toItemJSON(current, req.user));
 }
 
 // DELETE /api/lost-found/:id (owner). Takes the uploaded photo with it, on disk or in S3.

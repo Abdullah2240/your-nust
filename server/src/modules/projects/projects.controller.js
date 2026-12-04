@@ -99,22 +99,32 @@ export async function updateProject(req, res) {
     });
   }
 
-  Object.assign(project, changes);
   const wasRejected = project.approval === 'rejected';
-  if (wasRejected) {
-    project.approval = 'pending';
-    project.rejectionReason = '';
-  }
-  await project.save();
+  const $set = { ...changes };
+  if (changes.skills) $set.skillsKey = changes.skills.map((s) => s.toLowerCase());
+  if (wasRejected) Object.assign($set, { approval: 'pending', rejectionReason: '' });
+  // The member-count checks above go into the write too, so someone joining in between can't
+  // leave more members than the team size.
+  const saved = await Project.findOneAndUpdate(
+    {
+      _id: project._id,
+      currentMembers: { $lte: newSize },
+      ...(newStatus === 'Open' && { $expr: { $lt: ['$currentMembers', newSize] } }),
+    },
+    { $set },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!saved) throw new HttpError(409, 'CONFLICT', 'Someone just joined. Reload and try again.');
+  await saved.populate('owner');
   if (wasRejected) {
     await notifyAdmins({
       type: 'admin_queue',
       title: 'A project was edited and needs another look',
-      body: `"${project.title}" by ${req.user.name}`,
+      body: `"${saved.title}" by ${req.user.name}`,
       link: '/admin/project-approvals',
     });
   }
-  ok(res, toProjectJSON(project, req.user));
+  ok(res, toProjectJSON(saved, req.user));
 }
 
 // GET /api/projects/admin/pending  (admin, oldest first)
@@ -129,14 +139,21 @@ export async function pendingProjects(req, res) {
 
 // PATCH /api/projects/:id/approval  (admin)
 export async function decideProject(req, res) {
-  const project = await findProject(req.params.id);
-  if (!project || project.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That project does not exist.');
-  if (project.approval !== 'pending') throw new HttpError(409, 'CONFLICT', 'This project has already been reviewed.');
-
   const { decision, reason } = req.body;
-  project.approval = decision;
-  project.rejectionReason = decision === 'rejected' ? reason : '';
-  await project.save();
+  // Claim the decision in one write, so two admins can't both decide it.
+  const project = mongoose.isValidObjectId(req.params.id)
+    ? await Project.findOneAndUpdate(
+      { _id: req.params.id, approval: 'pending', isRemoved: false },
+      { $set: { approval: decision, rejectionReason: decision === 'rejected' ? reason : '' } },
+      { returnDocument: 'after' },
+    )
+    : null;
+  if (!project) {
+    const existing = await findProject(req.params.id);
+    if (!existing || existing.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That project does not exist.');
+    throw new HttpError(409, 'CONFLICT', 'This project has already been reviewed.');
+  }
+  await project.populate('owner');
 
   await notify({
     userId: project.owner._id,

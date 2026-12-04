@@ -2,7 +2,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { request, startTestDb, stopTestDb } from './helpers.js';
+import { interleave, request, startTestDb, stopTestDb } from './helpers.js';
+import { User } from '../src/modules/users/user.model.js';
 import { createApp } from '../src/app.js';
 import { HttpError, paginate } from '../src/lib/http.js';
 import { escapeRegex } from '../src/lib/regex.js';
@@ -13,6 +14,8 @@ const app = createApp({
   extraRoutes: (a) => {
     a.get('/api/_t/conflict', () => { throw new HttpError(409, 'CONFLICT', 'Taken'); });
     a.get('/api/_t/boom', () => { throw new Error('boom'); });
+    a.get('/api/_t/version', () => { throw new mongoose.Error.VersionError({ _doc: { _id: 1 } }, 0, []); });
+    a.get('/api/_t/gone', () => { throw new mongoose.Error.DocumentNotFoundError('{"_id":1}', 'Thing'); });
     a.post('/api/_t/price', validate(z.object({ price: z.number().positive() })), (req, res) => res.json({ ok: true }));
   },
 });
@@ -23,7 +26,7 @@ after(stopTestDb);
 test('GET /api/health returns the success envelope', async () => {
   const res = await request(app).get('/api/health');
   assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { ok: true, data: { status: 'up' } });
+  assert.deepEqual(res.body, { ok: true, data: { status: 'up', db: 'up' } });
 });
 
 test('unknown API route returns 404 NOT_FOUND envelope', async () => {
@@ -93,4 +96,23 @@ test('paginate pages results and caps limit at 50', async () => {
 test('getTarget returns null for unknown types and bad ids', async () => {
   assert.equal(await getTarget('nope', new mongoose.Types.ObjectId()), null);
   assert.equal(await getTarget('project', 'not-an-id'), null);
+});
+
+test('interleave runs a competing write before and after the first call only', async () => {
+  const order = [];
+  const restore = interleave(User, 'findOne', {
+    before: async () => order.push('before'),
+    after: async () => order.push('after'),
+  });
+  await User.findOne({});
+  await User.findOne({});
+  restore();
+  assert.deepEqual(order, ['before', 'after']);
+});
+
+test('version conflicts are 409 and missing documents are 404', async () => {
+  const v = await request(app).get('/api/_t/version');
+  assert.equal(v.status, 409);
+  assert.equal(v.body.error.message, 'This was changed by someone else. Reload and try again.');
+  assert.equal((await request(app).get('/api/_t/gone')).status, 404);
 });

@@ -11,13 +11,18 @@ export async function loadUser(req, _res, next) {
   req.user = null;
   const token = req.cookies?.[AUTH_COOKIE];
   if (!token) return next();
+  let sub;
   try {
-    const { sub } = jwt.verify(token, env.jwtSecret);
-    req.user = await User.findById(sub);
+    ({ sub } = jwt.verify(token, env.jwtSecret));
   } catch {
-    req.user = null;
+    return next(); // a bad or expired token just means a guest
   }
-  next();
+  try {
+    req.user = await User.findById(sub);
+  } catch (err) {
+    return next(err); // the database is down: a 503, not a silent sign-out
+  }
+  return next();
 }
 
 // 401 unless signed in.

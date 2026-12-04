@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor,
+  app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor, interleave,
 } from './helpers.js';
 import { LostItem } from '../src/modules/lostfound/lostItem.model.js';
 import { env } from '../src/config/env.js';
@@ -343,4 +343,14 @@ test('pagination caps the page size and reports the page count', async () => {
   const second = await request(app).get('/api/lost-found').query({ limit: 10, page: 2 });
   assert.equal(second.body.data.items.length, 5);
   assert.equal(second.body.data.page, 2);
+});
+
+test('resolving an item deleted at the same moment is 404, not 500', async () => {
+  const { calculator } = await seedItems();
+  const restore = interleave(LostItem, 'findOneAndUpdate', {
+    before: () => LostItem.deleteOne({ _id: calculator._id }),
+  });
+  const res = await (await agentFor(ayesha)).patch(`/api/lost-found/${calculator._id}/resolve`);
+  restore();
+  assert.equal(res.status, 404);
 });

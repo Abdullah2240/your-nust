@@ -1,7 +1,8 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor } from './helpers.js';
+import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor, interleave } from './helpers.js';
+import { Report } from '../src/modules/reports/report.model.js';
 import { insertProject, postModel } from './fixtures.js';
 import { Notification } from '../src/modules/notifications/notification.model.js';
 
@@ -114,4 +115,38 @@ test('members cannot use admin report endpoints', async () => {
   const a = await agentFor(reporter);
   assert.equal((await a.get('/api/admin/reports')).status, 403);
   assert.equal((await a.patch(`/api/admin/reports/${new mongoose.Types.ObjectId()}`).send({ action: 'dismiss' })).status, 403);
+});
+
+test('dismiss and remove at once: the second admin gets 409, and the post and report agree', async () => {
+  const { owner, reporter, admin, projectId } = await setup();
+  const r1 = await report(await agentFor(reporter), projectId);
+  const restore = interleave(Report, 'findOneAndUpdate', {
+    before: () => Report.updateOne({ _id: r1.body.data.id }, { status: 'dismissed' }),
+  });
+  const res = await (await agentFor(admin)).patch(`/api/admin/reports/${r1.body.data.id}`).send({ action: 'remove' });
+  restore();
+  assert.equal(res.status, 409);
+  const Project = mongoose.model('Project');
+  assert.equal((await Project.collection.findOne({ _id: projectId })).isRemoved, false);
+  assert.equal(await Notification.countDocuments({ user: owner._id, type: 'moderation' }), 0);
+});
+
+test('removing a post the owner already deleted closes the report quietly', async () => {
+  const { owner, reporter, admin, projectId } = await setup();
+  const r1 = await report(await agentFor(reporter), projectId);
+  await mongoose.model('Project').collection.deleteOne({ _id: projectId });
+  const res = await (await agentFor(admin)).patch(`/api/admin/reports/${r1.body.data.id}`).send({ action: 'remove' });
+  assert.equal(res.status, 200);
+  assert.equal((await Report.findById(r1.body.data.id)).status, 'actioned');
+  assert.equal(await Notification.countDocuments({ user: owner._id, type: 'moderation' }), 0);
+});
+
+test('members cannot report a pending or rejected post; its owner can', async () => {
+  const { owner, reporter } = await setup();
+  const pending = await insertProject({ owner: owner._id, title: 'Waiting for review', approval: 'pending' });
+  const rejected = await insertProject({ owner: owner._id, title: 'Not approved', approval: 'rejected' });
+  const a = await agentFor(reporter);
+  assert.equal((await report(a, pending)).status, 404);
+  assert.equal((await report(a, rejected)).status, 404);
+  assert.equal((await report(await agentFor(owner), pending)).status, 201);
 });

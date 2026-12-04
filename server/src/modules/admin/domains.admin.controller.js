@@ -8,7 +8,9 @@ export const domainSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/, 'Enter a domain like seecs.edu.pk'),
+    // Each label is 1-63 letters, digits or hyphens and can't start or end with a hyphen; the whole
+    // name is at most 253 characters and ends in a 2-63 letter top-level domain.
+    .regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'Enter a domain like seecs.edu.pk'),
 });
 
 // GET /api/admin/domains

@@ -25,4 +25,5 @@ export async function insertPost(name, titleField, doc) {
   return insertedId;
 }
 
-export const insertProject = (doc) => insertPost('Project', 'title', doc);
+// Approved by default, like a project other members can see; pass approval to override.
+export const insertProject = (doc) => insertPost('Project', 'title', { approval: 'approved', ...doc });

@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor } from './helpers.js';
+import { app, request, startTestDb, stopTestDb, clearDb, createUser, createAdmin, agentFor, interleave } from './helpers.js';
 import { Project } from '../src/modules/projects/project.model.js';
 import { Notification } from '../src/modules/notifications/notification.model.js';
 
@@ -151,4 +151,46 @@ test('only the owner can edit; after approval only status and teamSize change', 
   assert.equal((await a.patch(`/api/projects/${p.id}`).send({ teamSize: 2 })).status, 400); // below current members
   assert.equal((await a.patch(`/api/projects/${p.id}`).send({ teamSize: 6 })).body.data.teamSize, 6);
   assert.equal((await a.patch(`/api/projects/${p.id}`).send({ status: 'Closed' })).body.data.status, 'Closed');
+});
+
+test('shrinking the team while someone joins is refused', async () => {
+  const owner = await createUser();
+  const project = await makeProject(owner, { teamSize: 4, currentMembers: 2 });
+  const o = await agentFor(owner);
+  const restore = interleave(Project, 'findOneAndUpdate', {
+    before: () => Project.updateOne({ _id: project._id }, { $inc: { currentMembers: 1 } }),
+  });
+  const res = await o.patch(`/api/projects/${project.id}`).send({ teamSize: 3 });
+  restore();
+  assert.equal(res.status, 409);
+  const stored = await Project.findById(project.id);
+  assert.equal(stored.currentMembers, 3);
+  assert.equal(stored.teamSize, 4);
+});
+
+test('two admins deciding one project: the second gets 409 and sends no notification', async () => {
+  const owner = await createUser();
+  const project = await makeProject(owner, { approval: 'pending' });
+  const admin = await agentFor(await createAdmin());
+  const restore = interleave(Project, 'findOneAndUpdate', {
+    before: () => Project.updateOne({ _id: project._id }, { approval: 'approved' }),
+  });
+  const res = await admin.patch(`/api/projects/${project.id}/approval`).send({ decision: 'rejected', reason: 'Too vague for review.' });
+  restore();
+  assert.equal(res.status, 409);
+  assert.equal((await Project.findById(project.id)).approval, 'approved');
+  assert.equal(await Notification.countDocuments({ user: owner._id, type: 'post_rejected' }), 0);
+});
+
+test('an edited rejected project goes back to the approval queue', async () => {
+  const owner = await createUser();
+  await createAdmin();
+  const project = await makeProject(owner, { approval: 'rejected', rejectionReason: 'Needs more detail.' });
+  const o = await agentFor(owner);
+  const res = await o.patch(`/api/projects/${project.id}`).send({ title: 'New title here' });
+  assert.equal(res.status, 200);
+  const stored = await Project.findById(project.id);
+  assert.equal(stored.approval, 'pending');
+  assert.equal(stored.title, 'New title here');
+  assert.ok(await Notification.exists({ type: 'admin_queue' }));
 });

@@ -1,5 +1,6 @@
 // <ToastProvider> once at the root; const toast = useToast(); toast('Listing posted')
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const ToastContext = createContext(() => {});
 
@@ -18,7 +19,8 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div className={`toast${visible ? ' on' : ''}`} role="status" aria-live="polite">{message}</div>
+      {/* Rendered outside #root: an open dialog makes #root inert, and the message must still be announced. */}
+      {createPortal(<div className={`toast${visible ? ' on' : ''}`} role="status" aria-live="polite">{message}</div>, document.body)}
     </ToastContext.Provider>
   );
 }

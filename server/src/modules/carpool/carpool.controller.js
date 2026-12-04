@@ -30,16 +30,33 @@ export async function listRides(req, res) {
   // unless someone asks for finished rides (Completed or Cancelled).
   if (!status || status === 'Active' || status === 'Full') oneTimeFilter.departAt = { $gte: new Date(Date.now() - TWO_HOURS) };
 
-  const [oneTime, recurring] = await Promise.all([
-    frequency === 'recurring' ? [] : Ride.find(oneTimeFilter).sort({ departAt: 1 }).populate('owner'),
-    frequency === 'one-time' ? [] : Ride.find({ ...base, frequency: 'recurring' }).sort({ createdAt: -1 }).populate('owner'),
-  ]);
-
-  const all = [...oneTime, ...recurring];
+  const recurringFilter = { ...base, frequency: 'recurring' };
   const safeLimit = Math.min(Math.max(Number(limit) || 12, 1), 50);
   const safePage = Math.max(Number(page) || 1, 1);
-  const items = all.slice((safePage - 1) * safeLimit, safePage * safeLimit).map((r) => toRideJSON(r, req.user));
-  ok(res, { items, total: all.length, page: safePage, pages: Math.max(Math.ceil(all.length / safeLimit), 1) });
+
+  // One-time rides come first (soonest departure), then recurring ones (newest first). Count
+  // both, then fetch only the rides on this page, so the work doesn't grow with the total.
+  const [oneTimeCount, recurringCount] = await Promise.all([
+    frequency === 'recurring' ? 0 : Ride.countDocuments(oneTimeFilter),
+    frequency === 'one-time' ? 0 : Ride.countDocuments(recurringFilter),
+  ]);
+  const start = (safePage - 1) * safeLimit;
+  const fromOneTime = Math.max(0, Math.min(safeLimit, oneTimeCount - start));
+  const oneTime = fromOneTime
+    ? await Ride.find(oneTimeFilter).sort({ departAt: 1, _id: 1 }).skip(start).limit(fromOneTime).populate('owner')
+    : [];
+  const fromRecurring = safeLimit - oneTime.length;
+  const recurring = recurringCount && fromRecurring
+    ? await Ride.find(recurringFilter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(Math.max(0, start - oneTimeCount))
+      .limit(fromRecurring)
+      .populate('owner')
+    : [];
+
+  const total = oneTimeCount + recurringCount;
+  const items = [...oneTime, ...recurring].map((r) => toRideJSON(r, req.user));
+  ok(res, { items, total, page: safePage, pages: Math.max(Math.ceil(total / safeLimit), 1) });
 }
 
 // GET /api/carpool/mine
@@ -58,7 +75,21 @@ export async function getRide(req, res) {
 }
 
 // POST /api/carpool
+const MAX_OPEN_RIDES = 5;
+
 export async function createRide(req, res) {
+  // Rides go live without review, so one member can't flood the list.
+  // Count only rides the list would still show: not rejected, and one-time rides that haven't left.
+  const open = await Ride.countDocuments({
+    owner: req.user._id,
+    isRemoved: false,
+    approval: { $ne: 'rejected' },
+    status: { $in: ['Active', 'Full'] },
+    $or: [{ frequency: 'recurring' }, { departAt: { $gte: new Date(Date.now() - TWO_HOURS) } }],
+  });
+  if (open >= MAX_OPEN_RIDES) {
+    throw new HttpError(409, 'CONFLICT', `You already have ${MAX_OPEN_RIDES} open rides. Complete or cancel one first.`);
+  }
   const body = req.body;
   const recurringRide = body.frequency === 'recurring';
   const ride = await Ride.create({
@@ -89,45 +120,61 @@ export async function updateRide(req, res) {
   }
 
   const { status, seats, notes } = req.body;
-  if (notes !== undefined) ride.notes = notes;
-  if (seats !== undefined) ride.seats = seats;
-  if (ride.kind === 'offer') {
-    // For an offer, "Full" means no seats left, so the two always agree.
-    if (status === 'Full') {
-      ride.seats = 0;
-      ride.status = 'Full';
-    } else if (status === 'Active') {
-      if (ride.seats === 0) {
-        const message = 'Add at least one free seat before reopening this ride.';
-        throw new HttpError(400, 'VALIDATION', message, { status: message, seats: message });
+  let saved;
+  if (status === 'Cancelled' || status === 'Completed') {
+    // Closing a ride only needs it to still be open; a seat taken meanwhile doesn't matter.
+    saved = await Ride.findOneAndUpdate(
+      { _id: ride._id, status: { $in: ['Active', 'Full'] } },
+      { $set: { status, ...(notes !== undefined && { notes }) } },
+      { returnDocument: 'after' },
+    );
+    if (!saved) throw new HttpError(409, 'CONFLICT', 'This ride was already closed.');
+  } else {
+    const loaded = { seats: ride.seats, status: ride.status };
+    const next = { seats: seats ?? ride.seats, status: ride.status, notes: notes ?? ride.notes };
+    if (ride.kind === 'offer') {
+      // For an offer, "Full" means no seats left, so the two always agree.
+      if (status === 'Full') {
+        next.seats = 0;
+        next.status = 'Full';
+      } else if (status === 'Active') {
+        if (next.seats === 0) {
+          const message = 'Add at least one free seat before reopening this ride.';
+          throw new HttpError(400, 'VALIDATION', message, { status: message, seats: message });
+        }
+        next.status = 'Active';
+      } else {
+        // The owner didn't send a status, so let the seat count decide.
+        next.status = next.seats === 0 ? 'Full' : 'Active';
       }
-      ride.status = 'Active';
     } else if (status) {
-      ride.status = status; // Completed or Cancelled
-    } else {
-      // The owner didn't send a status, so let the seat count decide.
-      ride.status = ride.seats === 0 ? 'Full' : 'Active';
+      next.status = status;
     }
-  } else if (status) {
-    ride.status = status;
+    // Save only if nobody took a seat since we read the ride; otherwise the owner reloads.
+    saved = await Ride.findOneAndUpdate(
+      { _id: ride._id, seats: loaded.seats, status: loaded.status },
+      { $set: next },
+      { returnDocument: 'after', runValidators: true },
+    );
+    if (!saved) throw new HttpError(409, 'CONFLICT', 'Someone just joined this ride. Reload and try again.');
   }
-  await ride.save();
+  await saved.populate('owner');
 
   if (status === 'Cancelled' || status === 'Completed') {
-    const approved = await InterestRequest.find({ targetType: 'carpool', targetId: ride._id, status: 'approved' });
+    const approved = await InterestRequest.find({ targetType: 'carpool', targetId: saved._id, status: 'approved' });
     await Promise.all(
       approved.map((r) =>
         notify({
           userId: r.requester,
           type: 'status_update',
-          title: `Ride ${ride.displayTitle} was ${status === 'Cancelled' ? 'cancelled' : 'completed'}`.slice(0, 190),
+          title: `Ride ${saved.displayTitle} was ${status === 'Cancelled' ? 'cancelled' : 'completed'}`.slice(0, 190),
           body: status === 'Cancelled' ? 'The poster cancelled this ride.' : 'The poster marked this ride as completed.',
-          link: `/carpool/${ride.id}`,
+          link: `/carpool/${saved.id}`,
         }),
       ),
     );
   }
-  ok(res, toRideJSON(ride, req.user));
+  ok(res, toRideJSON(saved, req.user));
 }
 
 // GET /api/carpool/admin/pending
@@ -139,14 +186,21 @@ export async function pendingRides(req, res) {
 
 // PATCH /api/carpool/:id/approval  (admin)
 export async function decideRide(req, res) {
-  const ride = await findRide(req.params.id);
-  if (!ride || ride.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That ride does not exist.');
-  if (ride.approval !== 'pending') throw new HttpError(409, 'CONFLICT', 'This ride has already been reviewed.');
-
   const { decision, reason } = req.body;
-  ride.approval = decision;
-  ride.rejectionReason = decision === 'rejected' ? reason : '';
-  await ride.save();
+  // Claim the decision in one write, so two admins can't both decide it.
+  const ride = mongoose.isValidObjectId(req.params.id)
+    ? await Ride.findOneAndUpdate(
+      { _id: req.params.id, approval: 'pending', isRemoved: false },
+      { $set: { approval: decision, rejectionReason: decision === 'rejected' ? reason : '' } },
+      { returnDocument: 'after' },
+    )
+    : null;
+  if (!ride) {
+    const existing = await findRide(req.params.id);
+    if (!existing || existing.isRemoved) throw new HttpError(404, 'NOT_FOUND', 'That ride does not exist.');
+    throw new HttpError(409, 'CONFLICT', 'This ride has already been reviewed.');
+  }
+  await ride.populate('owner');
 
   await notify({
     userId: ride.owner._id,

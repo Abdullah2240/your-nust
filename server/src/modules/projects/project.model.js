@@ -28,8 +28,10 @@ projectSchema.virtual('displayTitle').get(function displayTitle() {
   return this.title;
 });
 
+// Only rebuild when the skills change: reassigning the array on every save makes Mongoose
+// version-check every save, and two concurrent saves then fail with a VersionError.
 projectSchema.pre('validate', function setSkillsKey() {
-  this.skillsKey = (this.skills || []).map((s) => s.toLowerCase());
+  if (this.isNew || this.isModified('skills')) this.skillsKey = (this.skills || []).map((s) => s.toLowerCase());
 });
 
 projectSchema.index({ approval: 1, isRemoved: 1, createdAt: -1 });

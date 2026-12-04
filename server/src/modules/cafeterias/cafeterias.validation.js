@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { CAFETERIAS, FOOD_CATEGORIES } from '../../lib/constants.js';
 
-const name = z.string().trim()
+// Invisible characters and doubled spaces would let "Chai" and "Ch\u200Bai" both exist, so the
+// name is tidied before it's checked or stored.
+const tidyName = (s) => s.normalize('NFKC').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+const name = z.string().transform(tidyName).pipe(z.string()
   .min(2, 'Name must be at least 2 characters')
-  .max(60, 'Keep the name under 60 characters');
-const price = z.coerce.number({ message: 'Price must be a number' })
+  .max(60, 'Keep the name under 60 characters'));
+// The admin form sends a number, so anything else (true, [50], "0x20") is refused.
+const price = z.number({ message: 'Price must be a number' })
   .int('Price must be a whole number in rupees')
   .min(1, 'Price must be at least Rs 1')
   .max(100000, 'That price looks too high');

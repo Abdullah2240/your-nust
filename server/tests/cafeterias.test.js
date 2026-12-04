@@ -150,3 +150,24 @@ test('summary lastUpdated counts unavailable items too, but itemCount and cheape
   assert.equal(c4.cheapest, null);
   assert.equal(new Date(c4.lastUpdated).getTime(), kheer.updatedAt.getTime());
 });
+
+const dish = (extra = {}) => ({ cafeteria: 'C2', name: 'Chai', category: 'Drinks', price: 60, ...extra });
+
+test('a name with invisible characters counts as a duplicate, and spaces are tidied', async () => {
+  const admin = await agentFor(await createAdmin());
+  assert.equal((await admin.post('/api/cafeterias/items').send(dish())).status, 201);
+  assert.equal((await admin.post('/api/cafeterias/items').send(dish({ name: 'Ch​ai' }))).status, 409);
+  const spaced = await admin.post('/api/cafeterias/items').send(dish({ name: '  Doodh   Patti  ' }));
+  assert.equal(spaced.status, 201);
+  assert.equal(spaced.body.data.name, 'Doodh Patti');
+});
+
+test('price must be a real number', async () => {
+  const admin = await agentFor(await createAdmin());
+  for (const price of [true, [50], '0x20', '250']) {
+    const res = await admin.post('/api/cafeterias/items').send(dish({ name: `Paratha ${JSON.stringify(price)}`, price }));
+    assert.equal(res.status, 400, JSON.stringify(price));
+    assert.ok(res.body.error.fields.price);
+  }
+  assert.equal((await admin.post('/api/cafeterias/items').send(dish({ name: 'Paratha', price: 250 }))).status, 201);
+});
