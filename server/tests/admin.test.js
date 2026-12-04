@@ -73,6 +73,10 @@ test('domains: list, add, reject duplicates and bad values, never delete the las
   assert.equal(added.body.data.domain, 'scme.nust.edu.pk');
   assert.equal((await a.post('/api/admin/domains').send({ domain: 'scme.nust.edu.pk' })).status, 409);
   assert.equal((await a.post('/api/admin/domains').send({ domain: 'not a domain' })).status, 400);
+  for (const bad of ['-.pk', 'a..pk', '---.--.pk', `${'a'.repeat(64)}.pk`, '-seecs.edu.pk']) {
+    assert.equal((await a.post('/api/admin/domains').send({ domain: bad })).status, 400, bad);
+  }
+  assert.equal((await a.post('/api/admin/domains').send({ domain: 'rimms-hq.nust.edu.pk' })).status, 201);
 
   const domains = (await a.get('/api/admin/domains')).body.data;
   for (const d of domains.slice(1)) assert.equal((await a.delete(`/api/admin/domains/${d.id}`)).status, 200);

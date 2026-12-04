@@ -140,3 +140,13 @@ test('removing a post the owner already deleted closes the report quietly', asyn
   assert.equal((await Report.findById(r1.body.data.id)).status, 'actioned');
   assert.equal(await Notification.countDocuments({ user: owner._id, type: 'moderation' }), 0);
 });
+
+test('members cannot report a pending or rejected post; its owner can', async () => {
+  const { owner, reporter } = await setup();
+  const pending = await insertProject({ owner: owner._id, title: 'Waiting for review', approval: 'pending' });
+  const rejected = await insertProject({ owner: owner._id, title: 'Not approved', approval: 'rejected' });
+  const a = await agentFor(reporter);
+  assert.equal((await report(a, pending)).status, 404);
+  assert.equal((await report(a, rejected)).status, 404);
+  assert.equal((await report(await agentFor(owner), pending)).status, 201);
+});
