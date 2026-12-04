@@ -361,3 +361,32 @@ test('a failed approval whose revert collides with a newer request declines it a
   assert.equal((await Ride.findById(ride.id)).seats, 1);
   assert.notEqual((await b.get(`/api/requests/${a.body.data.id}/contact`)).status, 200);
 });
+
+test('an owner cancel that lands right after the last seat is taken stays cancelled', async () => {
+  const { ride, o, b } = await setup();
+  await Ride.updateOne({ _id: ride._id }, { seats: 1 });
+  const req = await ask(b, 'carpool', ride.id, { seats: 1 });
+  const restore = interleave(Ride, 'findOneAndUpdate', {
+    after: () => Ride.updateOne({ _id: ride._id }, { status: 'Cancelled' }),
+  });
+  assert.equal((await o.patch(`/api/requests/${req.body.data.id}`).send({ decision: 'approved' })).status, 200);
+  restore();
+  const after = await Ride.findById(ride.id);
+  assert.equal(after.status, 'Cancelled');
+  assert.equal(after.seats, 0);
+});
+
+test('an owner edit right after the last spot is filled is not overwritten', async () => {
+  const { project, o, b } = await setup();
+  await Project.updateOne({ _id: project._id }, { currentMembers: 2, teamSize: 3 });
+  const req = await ask(b, 'project', project.id);
+  const restore = interleave(Project, 'findOneAndUpdate', {
+    after: () => Project.updateOne({ _id: project._id }, { status: 'Open', teamSize: 10 }),
+  });
+  assert.equal((await o.patch(`/api/requests/${req.body.data.id}`).send({ decision: 'approved' })).status, 200);
+  restore();
+  const after = await Project.findById(project.id);
+  assert.equal(after.teamSize, 10);
+  assert.equal(after.status, 'Open');
+  assert.equal(after.currentMembers, 3);
+});

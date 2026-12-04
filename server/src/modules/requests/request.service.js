@@ -63,15 +63,16 @@ export async function applyApproval(request) {
 
   if (request.targetType === 'project') {
     const Project = mongoose.models.Project;
+    // One write adds the member and closes a now-full team, so an owner edit can't land in between.
     const project = await Project.findOneAndUpdate(
       { _id: request.targetId, isRemoved: false, $expr: { $lt: ['$currentMembers', '$teamSize'] } },
-      { $inc: { currentMembers: 1 } },
-      { returnDocument: 'after' },
+      [
+        { $set: { currentMembers: { $add: ['$currentMembers', 1] } } },
+        { $set: { status: { $cond: [{ $gte: ['$currentMembers', '$teamSize'] }, 'Closed', '$status'] } } },
+      ],
+      { returnDocument: 'after', updatePipeline: true },
     );
     if (!project) conflict('Team is full');
-    if (project.currentMembers >= project.teamSize) {
-      await Project.updateOne({ _id: project._id }, { $set: { status: 'Closed' } });
-    }
     return;
   }
 
@@ -80,13 +81,17 @@ export async function applyApproval(request) {
     const ride = await Ride.findById(request.targetId);
     if (!ride || ride.isRemoved || ride.status !== 'Active') conflict(NOT_ACCEPTING);
     if (ride.kind === 'offer') {
+      // One write takes the seats and marks the ride Full when none are left, so an owner's
+      // cancel can't land in between and be overwritten.
       const updated = await Ride.findOneAndUpdate(
         { _id: ride._id, status: 'Active', seats: { $gte: request.seats } },
-        { $inc: { seats: -request.seats } },
-        { returnDocument: 'after' },
+        [
+          { $set: { seats: { $subtract: ['$seats', request.seats] } } },
+          { $set: { status: { $cond: [{ $eq: ['$seats', 0] }, 'Full', '$status'] } } },
+        ],
+        { returnDocument: 'after', updatePipeline: true },
       );
       if (!updated) conflict('Not enough seats left');
-      if (updated.seats === 0) await Ride.updateOne({ _id: updated._id }, { $set: { status: 'Full' } });
     }
     // A "ride needed" post has no seat count to change. Accepting just shares contact details.
     return;
