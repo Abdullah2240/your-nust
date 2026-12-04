@@ -91,6 +91,18 @@ export const incoming = (req, res) => listFor('owner', req, res);
 // GET /api/requests/outgoing  (requests I sent)
 export const outgoing = (req, res) => listFor('requester', req, res);
 
+// Puts a claimed request back to pending. If the requester sent another pending request for the
+// same post while this one was claimed (the unique index then refuses a second pending one), this
+// one is declined instead: the newer request stands, and nothing is shared for this one.
+async function revertClaim(id) {
+  try {
+    await InterestRequest.updateOne({ _id: id }, { $set: { status: 'pending' }, $unset: { decidedAt: 1 } });
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+    await InterestRequest.updateOne({ _id: id }, { $set: { status: 'declined', decidedAt: new Date() } });
+  }
+}
+
 // PATCH /api/requests/:id  { decision }  (post owner only)
 export async function decideRequest(req, res) {
   const request = await loadRequest(req.params.id);
@@ -112,8 +124,8 @@ export async function decideRequest(req, res) {
       await applyApproval(claimed);
     } catch (err) {
       // The post couldn't take it (full, closed). Put the request back so the owner can decline it.
-      await InterestRequest.updateOne({ _id: claimed._id }, { $set: { status: 'pending' }, $unset: { decidedAt: 1 } });
-      throw err;
+      await revertClaim(claimed._id);
+      throw err; // the real reason, never the revert's own error
     }
   }
 

@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { app, request, startTestDb, stopTestDb, clearDb, createUser, agentFor } from './helpers.js';
+import { app, request, startTestDb, stopTestDb, clearDb, createUser, agentFor, interleave } from './helpers.js';
 import { insertPost } from './fixtures.js';
 import { Project } from '../src/modules/projects/project.model.js';
 import { Ride } from '../src/modules/carpool/ride.model.js';
@@ -338,4 +338,26 @@ test('carpool: a driver already accepted on a "ride needed" post gets 409 too', 
   const again = await ask(d, 'carpool', ride.id);
   assert.equal(again.status, 409);
   assert.equal(again.body.error.message, 'You have already been accepted for this ride.');
+});
+
+test('a failed approval whose revert collides with a newer request declines it and shares nothing', async () => {
+  const { owner, bilal, ride, o, b, c } = await setup(); // offer with 2 seats
+  const a = await ask(b, 'carpool', ride.id, { seats: 2 });
+  const carol = await ask(c, 'carpool', ride.id, { seats: 1 });
+  assert.equal((await o.patch(`/api/requests/${carol.body.data.id}`).send({ decision: 'approved' })).status, 200);
+
+  // Bilal's newer request lands while A is claimed, which is the only moment it can exist.
+  const restore = interleave(Ride, 'findOneAndUpdate', {
+    before: () => InterestRequest.create({
+      targetType: 'carpool', targetId: ride._id, requester: bilal._id, owner: owner._id, message: 'Sent while A was being decided.', seats: 1,
+    }),
+  });
+  const res = await o.patch(`/api/requests/${a.body.data.id}`).send({ decision: 'approved' });
+  restore();
+
+  assert.equal(res.status, 409);
+  assert.equal(res.body.error.message, 'Not enough seats left');
+  assert.equal((await InterestRequest.findById(a.body.data.id)).status, 'declined');
+  assert.equal((await Ride.findById(ride.id)).seats, 1);
+  assert.notEqual((await b.get(`/api/requests/${a.body.data.id}/contact`)).status, 200);
 });
