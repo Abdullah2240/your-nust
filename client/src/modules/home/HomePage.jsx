@@ -35,10 +35,9 @@ export default function HomePage() {
   const summary = useApi(() => api.get('/cafeterias/summary'), []);
   const lost = useApi(() => api.get('/lost-found', { status: 'Open', limit: 3 }), []);
   const projects = useApi(() => api.get('/projects', { status: 'Open', limit: 3 }), []);
-  // Carpool is for verified members only, so guests never trigger the call. No status
-  // filter: the default keeps the server's "already left" cutoff, so a stale ride nobody
-  // marked Completed stays off Home (review on PR #6).
-  const rides = useApi(() => (isVerified ? api.get('/carpool', { limit: 3 }) : Promise.resolve(null)), [isVerified]);
+  // Carpool is for verified members only, so guests never trigger the call. Only rides with
+  // seats left; the server also hides rides that already left.
+  const rides = useApi(() => (isVerified ? api.get('/carpool', { status: 'Active', limit: 3 }) : Promise.resolve(null)), [isVerified]);
 
   const dishCount = summary.data?.reduce((total, row) => total + row.itemCount, 0);
 

@@ -14,14 +14,17 @@ const NOT_ACCEPTING = 'This post is no longer accepting requests.';
 // Someone who was already accepted on a project or ride must not be accepted a second time.
 // Each accepted request adds a team member or takes seats, so a repeat would count the same person twice.
 // `exceptRequestId` is used when answering a request, so it doesn't count itself.
+// A rider on a ride offer may ask again for extra seats (for a friend): each request takes its own
+// seats from the count, so nothing is counted twice.
 export async function assertNotAlreadyAccepted({ type, targetId, kind, requesterId, exceptRequestId }) {
   if (type !== 'project' && type !== 'carpool') return; // Lost & Found claims change nothing on the item
+  if (type === 'carpool' && kind === 'offer') return;
   const filter = { targetType: type, targetId, requester: requesterId, status: 'approved' };
   if (exceptRequestId) filter._id = { $ne: exceptRequestId };
   if (!(await InterestRequest.exists(filter))) return;
 
   if (type === 'project') conflict('You are already on this team.');
-  conflict(kind === 'request' ? 'You have already been accepted for this ride.' : 'You already have a seat on this ride.');
+  conflict('You have already been accepted for this ride.');
 }
 
 // Throws a 409 explaining why the post can't take more requests; otherwise returns quietly.

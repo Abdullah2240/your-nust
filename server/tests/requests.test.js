@@ -306,33 +306,22 @@ test('approving a leftover duplicate request for the same person is refused and 
   assert.equal((await o.patch(`/api/requests/${leftover.id}`).send({ decision: 'declined' })).status, 200);
 });
 
-test('carpool: a rider who already has a seat gets 409 and seats are not taken twice', async () => {
+test('carpool: a rider with a seat can ask for one more, and each request takes its own seats', async () => {
   const { ride, o, b } = await setup(); // offer with 2 seats
   const first = await ask(b, 'carpool', ride.id, { seats: 1 });
   await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
   assert.equal((await Ride.findById(ride.id)).seats, 1);
 
-  // A seat is still free, but this rider already has one.
-  const again = await ask(b, 'carpool', ride.id, { seats: 1 });
-  assert.equal(again.status, 409);
-  assert.equal(again.body.error.message, 'You already have a seat on this ride.');
-  assert.equal((await Ride.findById(ride.id)).seats, 1);
+  // A seat for a friend: allowed, and the count goes down once more, not twice.
+  const extra = await ask(b, 'carpool', ride.id, { seats: 1 });
+  assert.equal(extra.status, 201);
+  assert.equal((await o.patch(`/api/requests/${extra.body.data.id}`).send({ decision: 'approved' })).status, 200);
+  const after = await Ride.findById(ride.id);
+  assert.equal(after.seats, 0);
+  assert.equal(after.status, 'Full');
 
-  // Another rider can still take the last seat.
-  const c = await agentFor(await createUser());
-  assert.equal((await ask(c, 'carpool', ride.id, { seats: 1 })).status, 201);
-});
-
-test('carpool: approving a leftover duplicate request for the same rider is refused', async () => {
-  const { ride, owner, bilal, o, b } = await setup();
-  const first = await ask(b, 'carpool', ride.id, { seats: 1 });
-  await o.patch(`/api/requests/${first.body.data.id}`).send({ decision: 'approved' });
-  const leftover = await InterestRequest.create({
-    targetType: 'carpool', targetId: ride._id, requester: bilal._id, owner: owner._id, message: 'Sent before the fix.', seats: 1, status: 'pending',
-  });
-  assert.equal((await o.patch(`/api/requests/${leftover.id}`).send({ decision: 'approved' })).status, 409);
-  assert.equal((await Ride.findById(ride.id)).seats, 1);
-  assert.equal((await InterestRequest.findById(leftover.id)).status, 'pending');
+  // Now the ride is full for everyone, this rider included.
+  assert.equal((await ask(b, 'carpool', ride.id, { seats: 1 })).status, 409);
 });
 
 test('carpool: a driver already accepted on a "ride needed" post gets 409 too', async () => {

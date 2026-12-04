@@ -20,23 +20,33 @@ const limit = (options) =>
 const emailOf = (req) => String(req.body?.email ?? '').trim().toLowerCase();
 
 // Sign-in: only wrong passwords count, so many students on one campus connection (or one proxy
-// address) can all sign in. A single account is limited tightly, and so is one address overall.
+// address) can all sign in. One account from one address gets 10 wrong guesses. One address
+// overall gets 500, high enough that a whole campus behind one NAT address never reaches it
+// through typos, but low enough to stop a script trying many accounts. There is no limit on an
+// account from every address, because anyone could then lock someone else out of their account.
 const loginByAccount = limit({ limit: 10, skipSuccessfulRequests: true, keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${emailOf(req)}` });
-const loginByAddress = limit({ limit: 100, skipSuccessfulRequests: true });
+const loginByAddress = limit({ limit: 500, skipSuccessfulRequests: true });
 
-// Sign-up and the emails we send: one email address can only be sent a few, from anywhere,
-// and one network address cannot trigger a flood either.
-const mailByEmail = limit({ limit: 5, keyGenerator: emailOf });
-const mailByAddress = limit({ limit: 60 });
+// Sign-up and the emails we send. One address can send one email address only a few, a looser cap
+// covers one email address from everywhere, and one address cannot trigger a flood either.
+// Password reset has its own counters, so using up the verification emails never blocks a reset,
+// and someone else posting your email from their own connection only uses up their own share.
+const mailLimits = () => [
+  limit({ limit: 60 }),
+  limit({ limit: 5, keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${emailOf(req)}` }),
+  limit({ limit: 20, keyGenerator: emailOf }),
+];
+const signupMail = mailLimits();
+const resetMail = mailLimits();
 
 const router = Router();
-router.post('/register', mailByAddress, mailByEmail, validate(registerSchema), asyncHandler(c.register));
+router.post('/register', ...signupMail, validate(registerSchema), asyncHandler(c.register));
 router.post('/verify', validate(tokenSchema), asyncHandler(c.verify));
-router.post('/resend-verification', mailByAddress, mailByEmail, validate(emailSchema), asyncHandler(c.resendVerification));
+router.post('/resend-verification', ...signupMail, validate(emailSchema), asyncHandler(c.resendVerification));
 router.post('/login', loginByAddress, loginByAccount, validate(loginSchema), asyncHandler(c.login));
 router.post('/logout', asyncHandler(c.logout));
 router.get('/me', asyncHandler(c.me));
-router.post('/forgot-password', mailByAddress, mailByEmail, validate(emailSchema), asyncHandler(c.forgotPassword));
+router.post('/forgot-password', ...resetMail, validate(emailSchema), asyncHandler(c.forgotPassword));
 router.post('/reset-password', validate(resetSchema), asyncHandler(c.resetPassword));
 
 export default router;

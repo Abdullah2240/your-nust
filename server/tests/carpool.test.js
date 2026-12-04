@@ -86,6 +86,17 @@ test('list filters, search with regex characters, and hiding old or removed ride
   assert.equal((await get('?status=Cancelled')).total, 1);
 });
 
+test('status=Active lists only rides with seats left that have not already gone (Home uses it)', async () => {
+  const owner = await createUser();
+  await makeRide(owner, { origin: 'Joinable' });
+  await makeRide(owner, { origin: 'Full one', seats: 0, status: 'Full' });
+  await makeRide(owner, { origin: 'Left long ago', departAt: new Date(Date.now() - 5 * 3600 * 1000) });
+  const a = await agentFor(await createUser());
+  const active = (await a.get('/api/carpool?status=Active')).body.data;
+  assert.deepEqual(active.items.map((r) => r.origin), ['Joinable']);
+  assert.equal(active.total, 1);
+});
+
 test('rides never expose the owner email or phone', async () => {
   const owner = await createUser({ phone: '03001234567' });
   const ride = await makeRide(owner);

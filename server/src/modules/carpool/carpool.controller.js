@@ -26,8 +26,9 @@ export async function listRides(req, res) {
   }
 
   const oneTimeFilter = { ...base, frequency: 'one-time' };
-  // Rides that left more than two hours ago are hidden unless someone asks for a specific status.
-  if (!status) oneTimeFilter.departAt = { $gte: new Date(Date.now() - TWO_HOURS) };
+  // Rides that left more than two hours ago are hidden, whether or not they were marked Completed,
+  // unless someone asks for finished rides (Completed or Cancelled).
+  if (!status || status === 'Active' || status === 'Full') oneTimeFilter.departAt = { $gte: new Date(Date.now() - TWO_HOURS) };
 
   const [oneTime, recurring] = await Promise.all([
     frequency === 'recurring' ? [] : Ride.find(oneTimeFilter).sort({ departAt: 1 }).populate('owner'),

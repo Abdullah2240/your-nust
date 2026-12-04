@@ -47,9 +47,11 @@ export default function CafeteriaAdmin() {
 
   const toggle = async (item) => {
     setBusyId(item.id);
+    const request = latest.current;
     try {
       const next = await api.patch(`/cafeterias/items/${item.id}`, { isAvailable: !item.isAvailable });
-      setItems((list) => list.map((i) => (i.id === next.id ? next : i)));
+      // The admin may have switched cafeteria while this was saving; that table is not ours to change.
+      if (request === latest.current) setItems((list) => list?.map((i) => (i.id === next.id ? next : i)) ?? list);
       toast(next.isAvailable ? `${next.name} is back on the public menu.` : `${next.name} is hidden from the public menu.`);
     } catch (err) {
       toast(err.message);
