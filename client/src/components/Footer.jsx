@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import CampusRotunda from './CampusRotunda.jsx';
 
 export default function Footer() {
   return (
@@ -22,6 +23,7 @@ export default function Footer() {
           <Link to="/safety#reporting">Report a post</Link>
         </div>
       </div>
+      <CampusRotunda />
       <div className="legal">
         <div className="wrap">
           <span>© {new Date().getFullYear()} Your NUST</span>

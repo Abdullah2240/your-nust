@@ -165,7 +165,7 @@ textarea{height:auto;padding:10px 12px;line-height:22px;resize:vertical}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
 footer{background:var(--nav-bg);color:var(--nav-muted)}
-footer .wrap{display:grid;grid-template-columns:2fr 1fr 1fr;gap:40px;padding-top:48px;padding-bottom:48px}
+footer .wrap{display:grid;grid-template-columns:1fr auto auto;gap:72px;padding-top:48px;padding-bottom:48px}
 footer .logo{font-size:22px}
 footer p{font-size:14px;line-height:22px;margin-top:10px;max-width:320px}
 footer h4{color:var(--nav-ink);font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px}
@@ -194,7 +194,7 @@ footer a:hover{color:var(--nav-ink)}
   .search{flex-direction:column}
   .toolbar .input,.toolbar .select{max-width:none;width:100%}
   .table th:nth-child(3),.table td:nth-child(3){display:none}
-  footer .wrap{grid-template-columns:1fr 1fr}
+  footer .wrap{grid-template-columns:1fr 1fr;gap:32px}
   .auth-side .big{font-size:44px;line-height:50px}
   .auth-form{padding:40px 24px}
 }
