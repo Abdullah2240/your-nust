@@ -23,18 +23,29 @@ export const listItemsSchema = z.object({
   includeUnavailable: z.enum(['true', 'false']).optional(),
 });
 
+// A market-rate dish never keeps a price, so one sent alongside the flag is dropped.
+const dropPriceIfMarketRate = (v) => (v.marketRate ? { ...v, price: null } : v);
+
 export const createItemSchema = z.object({
   cafeteria: z.enum(CAFETERIAS, { message: 'Pick a cafeteria' }),
   name,
   category: z.enum(FOOD_CATEGORIES, { message: 'Pick a category' }),
-  price,
+  price: price.nullable().optional(),
+  marketRate: z.boolean().optional(),
   isAvailable: z.boolean().optional(),
-});
+})
+  .superRefine((v, ctx) => {
+    if (!v.marketRate && v.price == null) {
+      ctx.addIssue({ code: 'custom', path: ['price'], message: 'Enter a price, or mark the dish as market rate' });
+    }
+  })
+  .transform(dropPriceIfMarketRate);
 
 export const updateItemSchema = z.object({
   cafeteria: z.enum(CAFETERIAS, { message: 'Pick a cafeteria' }).optional(),
   name: name.optional(),
   category: z.enum(FOOD_CATEGORIES, { message: 'Pick a category' }).optional(),
-  price: price.optional(),
+  price: price.nullable().optional(),
+  marketRate: z.boolean().optional(),
   isAvailable: z.boolean().optional(),
-});
+}).transform(dropPriceIfMarketRate);

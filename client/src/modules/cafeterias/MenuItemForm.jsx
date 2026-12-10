@@ -9,7 +9,8 @@ export default function MenuItemForm({ item, cafeteria, onCancel, onSaved }) {
     cafeteria: item?.cafeteria || cafeteria,
     name: item?.name || '',
     category: item?.category || FOOD_CATEGORIES[0],
-    price: item ? String(item.price) : '',
+    price: item && item.price != null ? String(item.price) : '',
+    marketRate: !!item?.marketRate,
   });
   const [fields, setFields] = useState({});
   const [message, setMessage] = useState(null);
@@ -23,7 +24,7 @@ export default function MenuItemForm({ item, cafeteria, onCancel, onSaved }) {
     setFields({});
     setMessage(null);
     try {
-      const body = { ...form, price: form.price === '' ? null : Number(form.price) };
+      const body = { ...form, price: form.marketRate || form.price === '' ? null : Number(form.price) };
       const saved = item ? await api.patch(`/cafeterias/items/${item.id}`, body) : await api.post('/cafeterias/items', body);
       onSaved(saved);
     } catch (err) {
@@ -51,9 +52,15 @@ export default function MenuItemForm({ item, cafeteria, onCancel, onSaved }) {
       </Field>
       <Field label="Price in rupees" error={fields.price} hint="Whole rupees, for example 250">
         {(id) => (
-          <Input id={id} type="number" min="1" step="1" value={form.price} onChange={set('price')} placeholder="250" invalid={!!fields.price} />
+          <Input id={id} type="number" min="1" step="1" value={form.marketRate ? '' : form.price} onChange={set('price')} placeholder={form.marketRate ? 'Market rate' : '250'} invalid={!!fields.price} disabled={form.marketRate} />
         )}
       </Field>
+      <div className="radio-list">
+        <label>
+          <input type="checkbox" checked={form.marketRate} onChange={(e) => setForm((f) => ({ ...f, marketRate: e.target.checked }))} />
+          Sold at market rate (no fixed price)
+        </label>
+      </div>
       <div className="actions">
         <Button variant="tertiary" onClick={onCancel} disabled={busy}>Cancel</Button>
         <Button variant="primary" type="submit" disabled={busy}>{item ? 'Save changes' : 'Add item'}</Button>

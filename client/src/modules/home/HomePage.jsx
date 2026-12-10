@@ -94,8 +94,8 @@ export default function HomePage() {
           <Link className="module" to="/cafeterias">
             <Icon name="food" />
             <h2>Cafeterias</h2>
-            <span className="meta">Menus and prices for C1 to C4</span>
-            <span className="mono">{dishCount === undefined ? '—' : `${dishCount} dishes across C1–C4`}</span>
+            <span className="meta">Menus and prices for C1 to C3</span>
+            <span className="mono">{dishCount === undefined ? '—' : `${dishCount} dishes across C1–C3`}</span>
           </Link>
           <Link className="module" to="/lost-found">
             <Icon name="lost" />

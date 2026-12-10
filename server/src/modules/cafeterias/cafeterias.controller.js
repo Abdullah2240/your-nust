@@ -7,9 +7,10 @@ import { MenuItem } from './menuItem.model.js';
 // Categories that never count as the "cheapest meal" on the compare strip.
 const NON_MEAL_CATEGORIES = ['Drinks', 'Breads'];
 
+// Market-rate dishes have no price, so both price sorts put them after the priced ones.
 const SORTS = {
-  price_asc: { price: 1, name: 1 },
-  price_desc: { price: -1, name: 1 },
+  price_asc: { marketRate: 1, price: 1, name: 1 },
+  price_desc: { marketRate: 1, price: -1, name: 1 },
   name: { name: 1 },
 };
 
@@ -20,6 +21,7 @@ function toItemJSON(item) {
     name: item.name,
     category: item.category,
     price: item.price,
+    marketRate: item.marketRate,
     isAvailable: item.isAvailable,
     updatedAt: item.updatedAt,
   };
@@ -59,13 +61,13 @@ export async function listItems(req, res) {
   ok(res, items.map(toItemJSON));
 }
 
-// GET /api/cafeterias/summary (public). One row per cafeteria, always C1..C4 in order.
+// GET /api/cafeterias/summary (public). One row per cafeteria, always C1..C3 in order.
 export async function summary(_req, res) {
   const items = await MenuItem.find({});
   const rows = CAFETERIAS.map((cafeteria) => {
     const own = items.filter((i) => i.cafeteria === cafeteria);
     const available = own.filter((i) => i.isAvailable);
-    const meals = available.filter((i) => !NON_MEAL_CATEGORIES.includes(i.category));
+    const meals = available.filter((i) => !NON_MEAL_CATEGORIES.includes(i.category) && !i.marketRate);
     const cheapest = meals.reduce((best, i) => (best && best.price <= i.price ? best : i), null);
     // lastUpdated looks at every item, hidden ones included, so hiding a dish still moves the date.
     const lastUpdated = own.reduce((latest, i) => (latest && latest > i.updatedAt ? latest : i.updatedAt), null);
@@ -93,6 +95,8 @@ export async function updateItem(req, res) {
   const cafeteria = req.body.cafeteria ?? item.cafeteria;
   const name = req.body.name ?? item.name;
   await assertNoDuplicate(cafeteria, name, item._id);
+  // Giving a market-rate dish a price makes it a normally priced dish again.
+  if (req.body.price != null && req.body.marketRate === undefined) req.body.marketRate = false;
   item.set(req.body);
   await item.save();
   ok(res, toItemJSON(item));

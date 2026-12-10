@@ -12,7 +12,7 @@ export function About() {
         </p>
         <h2>The four modules</h2>
         <ul>
-          <li><strong>Cafeterias:</strong> compare menus and prices at C1 to C4.</li>
+          <li><strong>Cafeterias:</strong> compare menus and prices at C1 to C3.</li>
           <li><strong>Lost &amp; Found:</strong> post, search and claim lost or found items.</li>
           <li><strong>Projects:</strong> find teammates by skill and express interest safely.</li>
           <li><strong>Carpool:</strong> offer or find rides with verified members.</li>

@@ -13,10 +13,10 @@ beforeEach(async () => {
   await MenuItem.create([
     { cafeteria: 'C1', name: 'Chai', category: 'Drinks', price: 60 },
     { cafeteria: 'C1', name: 'Chicken Biryani', category: 'Rice', price: 250 },
-    { cafeteria: 'C3', name: 'Pakora Plate', category: 'Snacks', price: 150 },
+    { cafeteria: 'C2', name: 'Pakora Plate', category: 'Snacks', price: 150 },
     { cafeteria: 'C2', name: 'Zinger Burger', category: 'Fast food', price: 380 },
-    { cafeteria: 'C4', name: 'Naan', category: 'Breads', price: 40 },
-    { cafeteria: 'C4', name: 'Kheer', category: 'Desserts', price: 140, isAvailable: false },
+    { cafeteria: 'C3', name: 'Naan', category: 'Breads', price: 40 },
+    { cafeteria: 'C3', name: 'Kheer', category: 'Desserts', price: 140, isAvailable: false },
   ]);
 });
 
@@ -76,18 +76,18 @@ test('guests never see unavailable items; admins can ask for them', async () => 
   assert.ok(!names(filtered.body).includes('Kheer'));
 });
 
-test('summary covers C1 to C4 in order, skipping drinks, breads and unavailable items for cheapest', async () => {
+test('summary covers C1 to C3 in order, skipping drinks, breads and unavailable items for cheapest', async () => {
   const res = await request(app).get('/api/cafeterias/summary');
   assert.equal(res.status, 200);
   const summary = res.body.data;
-  assert.equal(summary.length, 4);
+  assert.equal(summary.length, 3);
   assert.equal(summary[0].cafeteria, 'C1');
-  assert.deepEqual(summary.map((s) => s.cafeteria), ['C1', 'C2', 'C3', 'C4']);
+  assert.deepEqual(summary.map((s) => s.cafeteria), ['C1', 'C2', 'C3']);
 
   const c1 = summary[0];
   assert.equal(c1.cheapest.name, 'Chicken Biryani'); // Chai is a drink
-  const c4 = summary[3];
-  assert.equal(c4.cheapest, null); // Naan is Breads, Kheer is unavailable
+  const c3 = summary[2];
+  assert.equal(c3.cheapest, null); // Naan is Breads, Kheer is unavailable
 });
 
 test('members cannot create items; admin validation and duplicates are rejected', async () => {
@@ -104,6 +104,10 @@ test('members cannot create items; admin validation and duplicates are rejected'
     .send({ cafeteria: 'C1', name: 'Samosa', category: 'Snacks', price: 0 });
   assert.equal(badPrice.status, 400);
   assert.ok(badPrice.body.error.fields.price);
+
+  const noC4 = await agent.post('/api/cafeterias/items')
+    .send({ cafeteria: 'C4', name: 'Naan', category: 'Breads', price: 40 });
+  assert.equal(noC4.status, 400);
 
   const duplicate = await agent.post('/api/cafeterias/items')
     .send({ cafeteria: 'C1', name: 'chai', category: 'Drinks', price: 70 });
@@ -138,17 +142,17 @@ test('admin can delete an item and it disappears from the list', async () => {
 });
 
 test('summary lastUpdated counts unavailable items too, but itemCount and cheapest do not', async () => {
-  // Kheer (unavailable) is C4's most recently updated item once we touch it.
+  // Kheer (unavailable) is C3's most recently updated item once we touch it.
   const kheer = await MenuItem.findOne({ nameKey: 'kheer' });
   kheer.price = 150;
   await kheer.save();
 
   const res = await request(app).get('/api/cafeterias/summary');
-  const c4 = res.body.data[3];
-  assert.equal(c4.cafeteria, 'C4');
-  assert.equal(c4.itemCount, 1); // only Naan is available
-  assert.equal(c4.cheapest, null);
-  assert.equal(new Date(c4.lastUpdated).getTime(), kheer.updatedAt.getTime());
+  const c3 = res.body.data[2];
+  assert.equal(c3.cafeteria, 'C3');
+  assert.equal(c3.itemCount, 1); // only Naan is available
+  assert.equal(c3.cheapest, null);
+  assert.equal(new Date(c3.lastUpdated).getTime(), kheer.updatedAt.getTime());
 });
 
 const dish = (extra = {}) => ({ cafeteria: 'C2', name: 'Chai', category: 'Drinks', price: 60, ...extra });
@@ -170,4 +174,42 @@ test('price must be a real number', async () => {
     assert.ok(res.body.error.fields.price);
   }
   assert.equal((await admin.post('/api/cafeterias/items').send(dish({ name: 'Paratha', price: 250 }))).status, 201);
+});
+
+test('a dish can be sold at market rate: no price, listed after priced dishes, left out of price filters', async () => {
+  const admin = await agentFor(await createAdmin());
+  const water = await admin.post('/api/cafeterias/items')
+    .send({ cafeteria: 'C1', name: 'Water (1.5 litre)', category: 'Drinks', marketRate: true });
+  assert.equal(water.status, 201);
+  assert.equal(water.body.data.marketRate, true);
+  assert.equal(water.body.data.price, null);
+
+  const asc = await request(app).get('/api/cafeterias/items').query({ cafeteria: 'C1' });
+  assert.deepEqual(names(asc.body), ['Chai', 'Chicken Biryani', 'Water (1.5 litre)']);
+  const desc = await request(app).get('/api/cafeterias/items').query({ cafeteria: 'C1', sort: 'price_desc' });
+  assert.deepEqual(names(desc.body), ['Chicken Biryani', 'Chai', 'Water (1.5 litre)']);
+
+  const ranged = await request(app).get('/api/cafeterias/items').query({ minPrice: 0, maxPrice: 100000 });
+  assert.ok(!names(ranged.body).includes('Water (1.5 litre)'));
+});
+
+test('a dish needs a price unless it is marked market rate, and a market-rate dish drops any price sent', async () => {
+  const admin = await agentFor(await createAdmin());
+  const missing = await admin.post('/api/cafeterias/items')
+    .send({ cafeteria: 'C1', name: 'Pepsi', category: 'Drinks' });
+  assert.equal(missing.status, 400);
+  assert.ok(missing.body.error.fields.price);
+
+  const both = await admin.post('/api/cafeterias/items')
+    .send({ cafeteria: 'C1', name: 'Pepsi', category: 'Drinks', marketRate: true, price: 120 });
+  assert.equal(both.status, 201);
+  assert.equal(both.body.data.price, null);
+
+  const priced = await admin.patch(`/api/cafeterias/items/${both.body.data.id}`).send({ marketRate: false, price: 120 });
+  assert.equal(priced.status, 200);
+  assert.equal(priced.body.data.marketRate, false);
+  assert.equal(priced.body.data.price, 120);
+
+  const unpriced = await admin.patch(`/api/cafeterias/items/${both.body.data.id}`).send({ marketRate: false, price: null });
+  assert.equal(unpriced.status, 400);
 });

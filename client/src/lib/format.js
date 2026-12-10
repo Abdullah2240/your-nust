@@ -5,6 +5,11 @@ export function formatRs(n) {
   return `Rs ${Number(n || 0).toLocaleString('en-PK')}`;
 }
 
+// A menu item's price, or "Market rate" for dishes sold at the shop's current price.
+export function formatItemPrice(item) {
+  return item.marketRate ? 'Market rate' : formatRs(item.price);
+}
+
 // formatDate("2026-11-12") -> "12 Nov 2026"
 export function formatDate(d) {
   if (!d) return '';

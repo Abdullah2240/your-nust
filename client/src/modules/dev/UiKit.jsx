@@ -53,7 +53,7 @@ export default function UiKit() {
           <Card className="form-card">
             <Field label="Text input" hint="Hint text under the field">{(id) => <Input id={id} placeholder="Placeholder" />}</Field>
             <Field label="With an error" error="This field is required">{(id) => <Input id={id} invalid />}</Field>
-            <Field label="Select">{(id) => <Select id={id} options={['C1', 'C2', 'C3', 'C4']} />}</Field>
+            <Field label="Select">{(id) => <Select id={id} options={['C1', 'C2', 'C3']} />}</Field>
             <Field label="Textarea">{(id) => <Textarea id={id} rows={3} placeholder="Describe it" />}</Field>
             <Field label="Segmented"><Segmented value={seg} onChange={setSeg} options={[{ value: 'a', label: 'Rides offered' }, { value: 'b', label: 'Rides needed' }]} /></Field>
             <Field label="SkillInput">{(id) => <SkillInput id={id} value={skills} onChange={setSkills} />}</Field>

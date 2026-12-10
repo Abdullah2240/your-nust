@@ -63,7 +63,7 @@ export default function CafeteriasPage() {
 
   return (
     <>
-      <PageHead title="Cafeterias" subtitle="Menus and prices across C1 to C4, updated by the cafeteria admin." />
+      <PageHead title="Cafeterias" subtitle="Menus and prices across C1 to C3, updated by the cafeteria admin." />
       <Toolbar>
         <Segmented
           label="Cafeteria"
@@ -98,7 +98,7 @@ export default function CafeteriasPage() {
             <p className="count" aria-live="polite">
               {items.loading
                 ? 'Loading menus…'
-                : `${items.data.length} ${items.data.length === 1 ? 'dish' : 'dishes'} ${caf ? `in ${caf}` : 'across C1 to C4'}`}
+                : `${items.data.length} ${items.data.length === 1 ? 'dish' : 'dishes'} ${caf ? `in ${caf}` : 'across C1 to C3'}`}
             </p>
             {/* The previous results stay while the next ones load, dimmed so they are not read as the new filter's. */}
             <div className={items.loading ? 'stale' : undefined} aria-busy={items.loading}>

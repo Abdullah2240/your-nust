@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { CAFETERIAS } from '../../lib/constants.js';
-import { formatRs } from '../../lib/format.js';
+import { formatItemPrice } from '../../lib/format.js';
 import { Button, EmptyState, ErrorState, Segmented, Spinner, StatusDot } from '../../components/ui.jsx';
 import Modal from '../../components/Modal.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -105,7 +105,7 @@ export default function CafeteriaAdmin() {
               <tr key={item.id} className={item.isAvailable ? undefined : 'row-hidden'}>
                 <td data-label="Name">{item.name}</td>
                 <td data-label="Category">{item.category}</td>
-                <td data-label="Price" className="mono">{formatRs(item.price)}</td>
+                <td data-label="Price" className="mono">{formatItemPrice(item)}</td>
                 <td data-label="Available">
                   <button
                     type="button"

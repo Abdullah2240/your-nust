@@ -8,7 +8,7 @@ export default async function seed({ users }) {
 
   const owners = [users.ayesha, users.bilal];
   const base = [
-    { title: 'Campus delivery app', description: 'Final year project: ordering food from C1 to C4 with delivery to the hostels. Ayesha is building the web app and needs help with the backend and a simple rider screen.', skills: ['React', 'Node.js', 'UI/UX'], department: 'SEECS', teamSize: 4, currentMembers: 2, status: 'Open', owner: 0 },
+    { title: 'Campus delivery app', description: 'Final year project: ordering food from C1 to C3 with delivery to the hostels. Ayesha is building the web app and needs help with the backend and a simple rider screen.', skills: ['React', 'Node.js', 'UI/UX'], department: 'SEECS', teamSize: 4, currentMembers: 2, status: 'Open', owner: 0 },
     { title: 'Line-follower robot for NERC 2027', description: 'Competition robot for the National Engineering Robotics Contest. We have the chassis and motors. Looking for help with firmware and the sensor PCB.', skills: ['Embedded C', 'PCB'], department: 'SMME', teamSize: 5, currentMembers: 3, status: 'Open', owner: 1 },
     { title: 'Student wellbeing chatbot', description: 'Research prototype that points students to campus counselling resources and study tips. Needs someone for the language model side and someone to write the content.', skills: ['Python', 'ML', 'Writing'], department: 'S3H', teamSize: 3, currentMembers: 1, status: 'Open', owner: 0 },
     { title: 'Hostel complaint tracker', description: 'A simple portal to log and follow up hostel maintenance issues, with a status page for each complaint. The team is complete for this semester.', skills: ['UI/UX', 'React'], department: 'NBS', teamSize: 4, currentMembers: 4, status: 'Closed', owner: 1 },
