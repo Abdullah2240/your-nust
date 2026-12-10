@@ -4,6 +4,8 @@ A community platform for the NUST campus: C1–C4 cafeteria menus and prices, Lo
 
 Built with MongoDB, Express 5, React 19 (Vite) and Node.js.
 
+The Assignment 3 report (Website Implementation) is in [docs/Assignment-3-Report.pdf](docs/Assignment-3-Report.pdf).
+
 ## Run it locally
 
 You need **Node.js 20 or newer** and **Git**. You don't need to install MongoDB.
