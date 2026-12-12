@@ -6,6 +6,19 @@ costing money. **Nothing here should be run before marking is finished and the r
 **Owner:** Saniya (list and verification). **Abdullah runs the AWS deletions** — they are
 irreversible and some need account-level permissions.
 
+**Everything below lives in `ap-south-1` (Mumbai).** Set the region selector there first, then use
+the identifiers in this table — deleting the wrong resource is not recoverable.
+
+| Resource | Identifier |
+|---|---|
+| EC2 instance | `i-073f80d829c459073` (`your-nust-server`, IP `13.201.208.155`) |
+| S3 bucket | `your-nust-uploads-k7q3` |
+| CloudFront distribution | `E1P8489MTV0Y4K` (`d3pkzuwdrai0xn.cloudfront.net`) |
+| Log groups | `/your-nust/app`, `/your-nust/nginx` (more after the three-service split) |
+| Alarms | `your-nust-high-cpu`, `your-nust-disk-full`, `your-nust-instance-down` |
+| SNS topic | `your-nust-alerts` |
+| Site DNS | `yournust.duckdns.org` (DuckDNS — free, outside AWS) |
+
 Work top to bottom: the order matters, because some deletions destroy evidence we still need, and
 one resource has to be disabled before it can be deleted.
 
@@ -19,6 +32,8 @@ Once these are gone they cannot be recovered, and the report cannot be re-made.
       graphs, the alarm list, the log groups, the smoke test.
 - [ ] The load-test results table in `Saniya_Tasks.md` (Task 5) is filled in and copied into the report.
 - [ ] Any data needed for the report is exported from Atlas (collection counts, example documents).
+- [ ] **The latest backup is copied off the server.** `~/backup.sh` writes to `~/backups` on the
+      instance, so every backup dies with the instance. Download the newest one before step 3.
 - [ ] The report and all deliverables are **submitted**, not just written.
 - [ ] The team has agreed, in writing, that teardown can start.
 
@@ -39,9 +54,9 @@ leaves the cluster running and billable.
 CloudFront must be **disabled first, then deleted** — AWS refuses to delete an enabled
 distribution, and the disable takes roughly 15 minutes to propagate. Start it early.
 
-- [ ] CloudFront → the distribution → **Disable**. Wait until its status is `Disabled`.
+- [ ] CloudFront → `E1P8489MTV0Y4K` → **Disable**. Wait until its status is `Disabled`.
 - [ ] CloudFront → the same distribution → **Delete**.
-- [ ] S3 → the uploads bucket → **Empty** (a bucket with objects in it cannot be deleted).
+- [ ] S3 → `your-nust-uploads-k7q3` → **Empty** (a bucket with objects in it cannot be deleted).
 - [ ] S3 → **Delete** the bucket.
 - [ ] If versioning was ever on, confirm no old object versions remain — they are billed too.
 
@@ -49,11 +64,15 @@ distribution, and the disable takes roughly 15 minutes to propagate. Start it ea
 
 - [ ] Stop the containers, if the instance is still reachable:
       `docker compose --env-file .env -f docker-compose.prod.yml down`
-- [ ] EC2 → Instances → **Terminate** the instance (terminate, not stop — a stopped instance keeps
-      billing its disk).
-- [ ] EC2 → Elastic IPs → **Release** the address.
-      **An Elastic IP that is not attached to a running instance is charged by the hour.** This is the
-      single most commonly forgotten item on this list.
+- [ ] EC2 → Instances → **Terminate** `i-073f80d829c459073` (terminate, not stop — a stopped
+      instance keeps billing its disk).
+- [ ] EC2 → Elastic IPs → **Release** the address, **if one is allocated.** Check first: the
+      instance answers on `13.201.208.155`, but Abdullah has not confirmed whether that is an
+      Elastic IP or an auto-assigned public IP. If the Elastic IPs list is empty there is nothing
+      to release. **An Elastic IP not attached to a running instance is charged by the hour** —
+      the single most commonly forgotten item on this list.
+- [ ] DuckDNS → delete the `yournust` subdomain. It is free and outside AWS, so it costs nothing
+      to leave, but it will point at a dead address.
 - [ ] EC2 → Volumes → delete any EBS volume left behind as `available`.
 - [ ] EC2 → Snapshots and AMIs → delete any created for this project.
 - [ ] EC2 → Security Groups → delete the project's group (only after the instance is gone).
@@ -64,8 +83,9 @@ Do this **after** the screenshots in step 0, not before.
 
 - [ ] CloudWatch → Alarms → delete `your-nust-high-cpu`, `your-nust-disk-full`,
       `your-nust-instance-down`.
-- [ ] CloudWatch → Log groups → delete `/your-nust/app` and `/your-nust/nginx`.
-      (Log data is billed for storage, and ours has no retention limit set.)
+- [ ] CloudWatch → Log groups → delete `/your-nust/app`, `/your-nust/nginx`, **and any extra
+      groups added by the three-service split**. (Log data is billed for storage, and ours has no
+      retention limit set.)
 - [ ] CloudWatch → delete any dashboard created for the project.
 - [ ] SNS → Topics → delete `your-nust-alerts`. Its subscriptions go with it.
 
@@ -89,9 +109,10 @@ The bill lags by up to a day, so this step cannot be done at the same time as th
 
 - [ ] Billing → **Bills**: the current month shows no new charges accruing.
 - [ ] Billing → **Cost Explorer**, grouped by service: every service reads zero for yesterday.
-- [ ] Switch the region selector through every region we **might** have touched and confirm EC2,
-      S3 and CloudWatch are empty. A resource created in the wrong region by mistake is invisible
-      from the region we normally use, and goes on billing quietly.
+- [ ] Confirm EC2, S3 and CloudWatch are empty in **`ap-south-1`**, then switch the region selector
+      through any other region we might have touched by mistake and check again. A resource created
+      in the wrong region is invisible from `ap-south-1` and goes on billing quietly.
+      (CloudFront and IAM are global — they have no region selector.)
 - [ ] Atlas shows no cluster (step 1 — easy to assume it was covered by the AWS work).
 - [ ] Record the teardown date here: `<TBD: date completed>`
 
