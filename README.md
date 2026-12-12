@@ -89,7 +89,7 @@ While `npm run dev` is running, open **http://localhost:5173/dev/ui** to see eve
 
 ## Putting it online
 
-The site is deployed on AWS: a Docker container on EC2, MongoDB Atlas for data, S3 and CloudFront for images, and SES for email. [docs/AWS.md](docs/AWS.md) lists the environment variables.
+The site is deployed on AWS: three services in Docker containers on EC2 (core, campus and matching, all from this one codebase), MongoDB Atlas for data, S3 and CloudFront for images, and SES for email. [docs/AWS.md](docs/AWS.md) lists the environment variables.
 
 ## Team workflow
 

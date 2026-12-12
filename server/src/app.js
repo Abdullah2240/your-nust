@@ -1,5 +1,6 @@
 // Builds the Express app (no DB connection, no listen) so tests can use it directly.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import mongoose from 'mongoose';
@@ -11,10 +12,18 @@ import { loadUser } from './middleware/auth.js';
 import { sameOrigin } from './middleware/sameOrigin.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { registerModules } from './modules/index.js';
+import internalRoutes from './modules/notifications/internal.routes.js';
 
-export function createApp({ extraRoutes } = {}) {
+// `service` limits it to one service's routes; empty means all of them.
+export function createApp({ extraRoutes, service = env.service } = {}) {
   const app = express();
   app.set('trust proxy', 1);
+  // Shows which service and which copy of it answered, e.g. "matching@3f2a1b".
+  const servedBy = `${service || 'app'}@${os.hostname()}`;
+  app.use((_req, res, next) => {
+    res.set('X-Served-By', servedBy);
+    next();
+  });
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'same-site' },
@@ -36,6 +45,8 @@ export function createApp({ extraRoutes } = {}) {
   app.use(cookieParser());
   // With S3_BUCKET set, images are served from the asset host instead of this server.
   if (!env.s3Bucket) app.use('/uploads', express.static(env.uploadsDir, { fallthrough: false, index: false }));
+  // Calls from the other services. Nginx never forwards these paths.
+  if (service === 'core') app.use('/internal', internalRoutes, notFound);
   app.use('/api', sameOrigin, loadUser);
 
   // Also used by the Docker HEALTHCHECK: unhealthy while the database is unreachable.
@@ -43,13 +54,13 @@ export function createApp({ extraRoutes } = {}) {
     if (mongoose.connection.readyState === 1) return ok(res, { status: 'up', db: 'up' });
     return res.status(503).json({ ok: false, error: { code: 'UNAVAILABLE', message: 'Database not connected' } });
   });
-  registerModules(app);
+  registerModules(app, service);
   if (extraRoutes) extraRoutes(app);
   app.use('/api', notFound);
 
-  // Production: serve the built React app with an SPA fallback.
+  // Production: serve the built React app with an SPA fallback. With three services, core does this.
   const dist = path.resolve(env.serverRoot, '../client/dist');
-  if (env.isProd && fs.existsSync(dist)) {
+  if (env.isProd && (!service || service === 'core') && fs.existsSync(dist)) {
     app.use(express.static(dist));
     app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }

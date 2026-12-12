@@ -22,6 +22,19 @@ export function checkStorageConfig(vars) {
 }
 checkStorageConfig(process.env);
 
+// The app can run as three services from one image. With SERVICE empty, one process runs everything.
+export const SERVICES = ['core', 'campus', 'matching'];
+
+// Refuse to start with a misspelled name or without what core and matching need to talk to each other.
+export function checkServiceConfig(vars) {
+  if (!vars.SERVICE) return;
+  if (!SERVICES.includes(vars.SERVICE)) throw new Error(`SERVICE must be one of ${SERVICES.join(', ')}, or empty`);
+  const needed = { core: ['INTERNAL_TOKEN'], matching: ['INTERNAL_TOKEN', 'CORE_URL'] }[vars.SERVICE] ?? [];
+  const missing = needed.filter((name) => !vars[name]);
+  if (missing.length) throw new Error(`SERVICE=${vars.SERVICE} needs ${missing.join(' and ')}`);
+}
+checkServiceConfig(process.env);
+
 export const env = {
   nodeEnv,
   isProd,
@@ -29,6 +42,9 @@ export const env = {
   // Tests switch the sign-in and email limits off, except the test file that checks them.
   rateLimitsOff: nodeEnv === 'test' && process.env.ENABLE_RATE_LIMITS !== '1',
   port: Number(process.env.PORT) || 5000,
+  service: process.env.SERVICE || '',
+  coreUrl: (process.env.CORE_URL || '').replace(/\/+$/, ''),
+  internalToken: process.env.INTERNAL_TOKEN || '',
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/your-nust',
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',

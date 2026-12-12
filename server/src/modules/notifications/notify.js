@@ -1,11 +1,27 @@
 // notify() and notifyAdmins(): create in-app notifications. They never throw, so a failed
 // notification can't break the action that triggered it; failures are logged.
-import { Notification } from './notification.model.js';
-import { User } from '../users/user.model.js';
+// Core owns notifications. In any other service these ask core over HTTP instead of writing directly.
+import { env } from '../../config/env.js';
+import { createForAdmins, createForUser } from './notification.store.js';
+
+const TIMEOUT_MS = 3000;
+
+async function sendToCore(payload) {
+  const res = await fetch(`${env.coreUrl}/internal/notifications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Internal-Token': env.internalToken },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`core answered ${res.status}`);
+}
+
+const coreIsElsewhere = () => env.service && env.service !== 'core';
 
 export async function notify({ userId, type, title, body = '', link = '' }) {
   try {
-    await Notification.create({ user: userId, type, title, body, link });
+    if (coreIsElsewhere()) await sendToCore({ to: 'user', userId: String(userId), type, title, body, link });
+    else await createForUser({ userId, type, title, body, link });
   } catch (err) {
     console.error('notify() failed:', err.message);
   }
@@ -13,8 +29,8 @@ export async function notify({ userId, type, title, body = '', link = '' }) {
 
 export async function notifyAdmins({ type, title, body = '', link = '' }) {
   try {
-    const admins = await User.find({ role: 'admin' }, '_id').lean();
-    await Promise.all(admins.map((a) => notify({ userId: a._id, type, title, body, link })));
+    if (coreIsElsewhere()) await sendToCore({ to: 'admins', type, title, body, link });
+    else await createForAdmins({ type, title, body, link });
   } catch (err) {
     console.error('notifyAdmins() failed:', err.message);
   }
