@@ -37,6 +37,7 @@ other region the instance list, the alarms and the log groups all look empty.
 
 The compose file and the nginx config **are not in this repository** — they live only on the server.
 Abdullah sent copies as `Saniya_Server_Files.zip`; keep them alongside this runbook when working on it.
+Both were read and checked against this runbook on 2026-12-12.
 
 ---
 
@@ -67,7 +68,26 @@ Notes that matter when operating it:
 - The app holds **no AWS access keys**. S3 permission comes from the EC2 instance role
   (`s3:PutObject`, `s3:DeleteObject` on `uploads/*`). Never add keys to `.env` to "fix" an upload error.
 - The certificate renews itself. If HTTPS ever warns about expiry, that is a real incident — check
-  the renewal timer on the server rather than waiting it out.
+  the renewal timer on the server rather than waiting it out. certbot runs on the **host** (not in a
+  container), writes its challenge files to `deployment/certbot/www`, and nginx mounts
+  `/etc/letsencrypt` read-only.
+- **The app container is not reachable from the internet.** Compose `expose`s port 5000 on the
+  private Docker network only; nginx is the single published entry point (80 and 443). Keep it that
+  way — the app trusts exactly one proxy hop, so putting anything else in front of it breaks client
+  IP logging and rate limiting.
+- **Container logs reach CloudWatch through Docker's `awslogs` driver, not the CloudWatch agent.**
+  Both services declare it in the compose file with `awslogs-create-group: "true"`, which is why the
+  log groups already exist. The CloudWatch agent you install (Task 2) is **only** for memory and
+  disk metrics — the two things AWS cannot see from outside the instance.
+- **`.env` must contain `AWS_REGION`.** The compose file passes it straight to the logging driver as
+  `${AWS_REGION}`, so if it is missing or empty the containers fail to start with a logging-driver
+  error that looks nothing like a config problem.
+- nginx allows request bodies up to `3m` while the app caps images at 2 MB, so an oversized upload is
+  rejected by the app with a proper message rather than by nginx with a bare 413.
+- Verified live on 2026-12-12: HSTS (`max-age=31536000; includeSubDomains`), a CSP that whitelists
+  the CloudFront origin for images, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
+  and `X-Frame-Options: SAMEORIGIN` are all being sent. Security headers come from the **app**
+  (helmet), not from nginx — so they travel with the app container through the service split.
 
 ## 2. Getting a terminal on the server
 
@@ -106,6 +126,12 @@ docker compose --env-file .env -f docker-compose.prod.yml ps
 
 `down` stops nginx too, so prefer `restart app` for an app-only problem. Uploaded images and
 database contents live in S3 and Atlas, so both survive either command.
+
+> **If Atlas is down, `up -d` leaves the site completely offline.** The proxy declares
+> `depends_on: app: condition: service_healthy`, and the app's health check fails while the database
+> is unreachable — so nginx never starts, and visitors get a connection error rather than a page.
+> Fix the database first, then `up -d` again. This is the one failure mode where "the site is
+> totally gone" does **not** mean the server is gone.
 
 ### 🚫 Never run the seeder against the live site
 
