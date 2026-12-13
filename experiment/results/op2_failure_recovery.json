@@ -1,0 +1,35 @@
+{
+  "name": "op2_failure_recovery",
+  "started": "2026-12-13T16:11:49.008Z",
+  "duration_s": 50,
+  "services": {
+    "core": {
+      "polls": 178,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    },
+    "campus": {
+      "polls": 43,
+      "failed_polls": 14,
+      "availability_pct": 67.44,
+      "outages": [
+        {
+          "from_s": 10.11,
+          "statuses": [
+            503,
+            0
+          ],
+          "to_s": null,
+          "length_s": null
+        }
+      ]
+    },
+    "matching": {
+      "polls": 178,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "op3_redeploy_matching",
+  "started": "2026-12-13T16:16:20.246Z",
+  "duration_s": 60,
+  "services": {
+    "core": {
+      "polls": 212,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    },
+    "campus": {
+      "polls": 186,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    },
+    "matching": {
+      "polls": 209,
+      "failed_polls": 8,
+      "availability_pct": 96.17,
+      "outages": [
+        {
+          "from_s": 13.24,
+          "statuses": [
+            503
+          ],
+          "to_s": 16.54,
+          "length_s": 3.3
+        }
+      ]
+    }
+  }
+}
