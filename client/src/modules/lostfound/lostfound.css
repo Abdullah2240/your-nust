@@ -10,8 +10,10 @@
 }
 
 /* A portrait photo must not size the grid cell, or the page scrolls sideways on a
-   phone (review on PR #6). The box keeps its ratio and the photo fills it. The browse
-   cards sit in 1fr grid tracks too, so they need the same containment. */
+   phone (review on PR #6). The box keeps its ratio and the photo sits inside it. The browse
+   cards sit in 1fr grid tracks too, so they need the same containment.
+   The whole photo is shown (contain, not cover): a lost item has to be recognisable, and
+   cropping a square photo into a 16:9 strip cut it off and blew a small photo up. */
 .lost-card .thumb,
 .detail .thumb {
   position: relative;
@@ -24,7 +26,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .lost-card h3 {
