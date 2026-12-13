@@ -25,4 +25,4 @@ async function connectWithRetry() {
 }
 
 await connectWithRetry();
-createApp().listen(env.port, () => console.log(`API ready on http://localhost:${env.port}`));
+createApp().listen(env.port, () => console.log(`${env.service || 'API'} ready on http://localhost:${env.port}`));
