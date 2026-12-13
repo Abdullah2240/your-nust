@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../lib/api.js';
 import { LOST_CATEGORIES } from '../../lib/constants.js';
+import { blockEnterSubmit } from '../../lib/enterKey.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import ImagePicker from '../../components/ImagePicker.jsx';
 import { useToast } from '../../components/Toast.jsx';
@@ -75,7 +76,7 @@ export default function LostFoundCreate() {
         subtitle="Verified members only. Your listing goes live as soon as you post it."
       />
       <div className="wrap body">
-        <Card as="form" className="form-card" onSubmit={submit} noValidate>
+        <Card as="form" className="form-card" onSubmit={submit} onKeyDown={blockEnterSubmit} noValidate>
           {message && <p className="form-error" role="alert">{message}</p>}
           <div className="field">
             <span className="field-caption">What happened?</span>
