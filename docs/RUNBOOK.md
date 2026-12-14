@@ -217,6 +217,10 @@ In order:
    | `your-nust-instance-down` | EC2 status check failing — the instance itself is unwell |
 3. **CloudWatch log groups** — `/your-nust/app` for application errors and stack traces,
    `/your-nust/nginx` for request-level problems (which URL, which status).
+   Note the difference in volume: **nginx records every request, the app records only startup and
+   errors.** So a quiet `/your-nust/app` means no errors, not a broken logger — and anything needing
+   per-request evidence (the load test) must come from the nginx group. Each app log stream
+   corresponds to one container start, which makes the stream list a rough restart history.
 4. **`docker compose ps`** — any container `exited` or `unhealthy`?
 5. **`docker compose logs --tail=100 app`** on the server, if CloudWatch is lagging.
 

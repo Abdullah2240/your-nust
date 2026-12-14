@@ -17,6 +17,7 @@ the identifiers in this table — deleting the wrong resource is not recoverable
 | Log groups | `/your-nust/app`, `/your-nust/nginx` (more after the three-service split) |
 | Alarms | `your-nust-high-cpu`, `your-nust-disk-full`, `your-nust-instance-down` |
 | SNS topic | `your-nust-alerts` |
+| Elastic IP | `13.201.208.155` — **confirmed Elastic**, must be disassociated *and* released |
 | Site DNS | `yournust.duckdns.org` (DuckDNS — free, outside AWS) |
 
 Work top to bottom: the order matters, because some deletions destroy evidence we still need, and
@@ -66,11 +67,11 @@ distribution, and the disable takes roughly 15 minutes to propagate. Start it ea
       `docker compose --env-file .env -f docker-compose.prod.yml down`
 - [ ] EC2 → Instances → **Terminate** `i-073f80d829c459073` (terminate, not stop — a stopped
       instance keeps billing its disk).
-- [ ] EC2 → Elastic IPs → **Release** the address, **if one is allocated.** Check first: the
-      instance answers on `13.201.208.155`, but Abdullah has not confirmed whether that is an
-      Elastic IP or an auto-assigned public IP. If the Elastic IPs list is empty there is nothing
-      to release. **An Elastic IP not attached to a running instance is charged by the hour** —
-      the single most commonly forgotten item on this list.
+- [ ] EC2 → Elastic IPs → **Disassociate**, then **Release** `13.201.208.155`.
+      **Confirmed by Abdullah on 2026-12-14: this IS an Elastic IP**, allocated and associated to
+      the instance. Both steps are needed — disassociating alone still leaves it allocated to the
+      account and billed. **An Elastic IP not attached to a running instance is charged by the
+      hour**, which makes this the single most commonly forgotten item on this list.
 - [ ] DuckDNS → delete the `yournust` subdomain. It is free and outside AWS, so it costs nothing
       to leave, but it will point at a dead address.
 - [ ] EC2 → Volumes → delete any EBS volume left behind as `available`.
