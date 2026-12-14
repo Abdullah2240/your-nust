@@ -1,0 +1,127 @@
+# Your NUST v1.2.0: three services behind Nginx on one EC2 instance.
+# What changed from v1.1.0: no service reads the whole .env any more. Each one lists exactly the
+# settings it needs, so campus and matching never see the SMTP password, and core never gets the S3 bucket.
+# A missing required setting stops `docker compose up` with a clear message instead of a half-working site.
+#
+# Folder layout on the server:
+#   ~/your-nust/app/         clone of github.com/Abdullah2240/your-nust (has the Dockerfile)
+#   ~/your-nust/deployment/  this file, .env and nginx/
+# Run every command from ~/your-nust/deployment.
+#
+# Update one service on its own:  docker compose --env-file .env -f docker-compose.prod.yml up -d --build --no-deps matching
+# Scale one service:              docker compose --env-file .env -f docker-compose.prod.yml up -d --no-recreate --scale matching=3
+# Check this file without printing secrets:  docker compose --env-file .env -f docker-compose.prod.yml config -q
+
+# Shared by the three services. They are built from the same code; SERVICE picks what each one runs.
+x-service: &service
+  build:
+    context: ../app
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  # Reachable only on the private Docker network, never from the internet.
+  expose:
+    - "5000"
+  networks:
+    - app-network
+
+services:
+  # Sign-in, users, notifications, reports, admin and the website. Keep one copy: its sign-in limits are counted in memory.
+  core:
+    <<: *service
+    image: your-nust-core:latest
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      SERVICE: core
+      MONGO_URI: ${MONGO_URI:?MONGO_URI is missing from .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is missing from .env}
+      CLIENT_URL: ${CLIENT_URL:?CLIENT_URL is missing from .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN is missing from .env}
+      # Where core asks the other services for their numbers (admin dashboard).
+      CAMPUS_URL: http://campus:5000
+      MATCHING_URL: http://matching:5000
+      # Image address, for the security headers that let the site show photos from CloudFront.
+      ASSET_BASE_URL: ${ASSET_BASE_URL:-}
+      # Only core sends email (sign-up verification, password reset).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /your-nust/core
+        awslogs-create-group: "true"
+
+  # Cafeterias and Lost & Found (with photo uploads to S3).
+  campus:
+    <<: *service
+    image: your-nust-campus:latest
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      SERVICE: campus
+      MONGO_URI: ${MONGO_URI:?MONGO_URI is missing from .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is missing from .env}
+      CLIENT_URL: ${CLIENT_URL:?CLIENT_URL is missing from .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN is missing from .env}
+      # Photo storage. AWS keys are never set: the instance role grants the S3 access.
+      S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is missing from .env}
+      AWS_REGION: ${AWS_REGION:?AWS_REGION is missing from .env}
+      ASSET_BASE_URL: ${ASSET_BASE_URL:?ASSET_BASE_URL is missing from .env}
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /your-nust/campus
+        awslogs-create-group: "true"
+
+  # Projects, carpool and requests. Asks core to send notifications.
+  matching:
+    <<: *service
+    image: your-nust-matching:latest
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      SERVICE: matching
+      MONGO_URI: ${MONGO_URI:?MONGO_URI is missing from .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is missing from .env}
+      CLIENT_URL: ${CLIENT_URL:?CLIENT_URL is missing from .env}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?INTERNAL_TOKEN is missing from .env}
+      CORE_URL: http://core:5000
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /your-nust/matching
+        awslogs-create-group: "true"
+
+  proxy:
+    image: nginx:1.27-alpine
+    depends_on:
+      # Only core: a problem in campus or matching must not take the whole site down.
+      core:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      # certbot on the host writes challenge files here and keeps certificates in /etc/letsencrypt.
+      - ./certbot/www:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /your-nust/nginx
+        awslogs-create-group: "true"
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
