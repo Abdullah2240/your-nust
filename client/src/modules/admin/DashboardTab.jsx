@@ -38,7 +38,7 @@ export default function DashboardTab({ availablePaths = [] }) {
           const body = (
             <>
               <span className="eyebrow">{t.label}</span>
-              <span className="mono">{stats[t.key] ?? 0}</span>
+              <span className="mono">{stats.unavailable?.includes(t.key) ? '–' : stats[t.key] ?? 0}</span>
             </>
           );
           const target = t.to && availablePaths.includes(t.to) ? `/admin/${t.to}` : t.href;

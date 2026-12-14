@@ -1,22 +1,13 @@
 // POST /internal/notifications: how the other services ask core to create a notification.
 // Registered only in core, and only callers that know INTERNAL_TOKEN get in.
-import crypto from 'node:crypto';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { env } from '../../config/env.js';
 import { NOTIFICATION_TYPES } from '../../lib/constants.js';
-import { asyncHandler, HttpError, ok } from '../../lib/http.js';
+import { asyncHandler, ok } from '../../lib/http.js';
+import { requireInternalToken } from '../../lib/internal.js';
 import { validate } from '../../middleware/validate.js';
 import { createForAdmins, createForUser } from './notification.store.js';
-
-const digest = (value) => crypto.createHash('sha256').update(value).digest();
-
-function requireInternalToken(req, _res, next) {
-  const sent = req.get('x-internal-token');
-  const allowed = env.internalToken && sent && crypto.timingSafeEqual(digest(sent), digest(env.internalToken));
-  next(allowed ? undefined : new HttpError(403, 'FORBIDDEN', 'Internal endpoint'));
-}
 
 const content = {
   type: z.enum(NOTIFICATION_TYPES),
