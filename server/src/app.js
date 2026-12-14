@@ -13,6 +13,10 @@ import { sameOrigin } from './middleware/sameOrigin.js';
 import { errorHandler, notFound } from './middleware/error.js';
 import { registerModules } from './modules/index.js';
 import internalRoutes from './modules/notifications/internal.routes.js';
+import { campusCounts, matchingCounts } from './modules/internal/counts.routes.js';
+
+// What each service offers the others. Nginx never forwards /internal paths.
+const INTERNAL = { core: internalRoutes, campus: campusCounts, matching: matchingCounts };
 
 // `service` limits it to one service's routes; empty means all of them.
 export function createApp({ extraRoutes, service = env.service } = {}) {
@@ -45,8 +49,8 @@ export function createApp({ extraRoutes, service = env.service } = {}) {
   app.use(cookieParser());
   // With S3_BUCKET set, images are served from the asset host instead of this server.
   if (!env.s3Bucket) app.use('/uploads', express.static(env.uploadsDir, { fallthrough: false, index: false }));
-  // Calls from the other services. Nginx never forwards these paths.
-  if (service === 'core') app.use('/internal', internalRoutes, notFound);
+  // Calls from the other services.
+  if (INTERNAL[service]) app.use('/internal', INTERNAL[service], notFound);
   app.use('/api', sameOrigin, loadUser);
 
   // Also used by the Docker HEALTHCHECK: unhealthy while the database is unreachable.

@@ -29,7 +29,11 @@ export const SERVICES = ['core', 'campus', 'matching'];
 export function checkServiceConfig(vars) {
   if (!vars.SERVICE) return;
   if (!SERVICES.includes(vars.SERVICE)) throw new Error(`SERVICE must be one of ${SERVICES.join(', ')}, or empty`);
-  const needed = { core: ['INTERNAL_TOKEN'], matching: ['INTERNAL_TOKEN', 'CORE_URL'] }[vars.SERVICE] ?? [];
+  const needed = {
+    core: ['INTERNAL_TOKEN', 'CAMPUS_URL', 'MATCHING_URL'],
+    campus: ['INTERNAL_TOKEN'],
+    matching: ['INTERNAL_TOKEN', 'CORE_URL'],
+  }[vars.SERVICE];
   const missing = needed.filter((name) => !vars[name]);
   if (missing.length) throw new Error(`SERVICE=${vars.SERVICE} needs ${missing.join(' and ')}`);
 }
@@ -44,6 +48,9 @@ export const env = {
   port: Number(process.env.PORT) || 5000,
   service: process.env.SERVICE || '',
   coreUrl: (process.env.CORE_URL || '').replace(/\/+$/, ''),
+  // Where core asks the other services for their numbers. Empty in a single process: it counts locally.
+  campusUrl: (process.env.CAMPUS_URL || '').replace(/\/+$/, ''),
+  matchingUrl: (process.env.MATCHING_URL || '').replace(/\/+$/, ''),
   internalToken: process.env.INTERNAL_TOKEN || '',
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/your-nust',
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
