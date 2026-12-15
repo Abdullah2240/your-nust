@@ -14,7 +14,7 @@ the identifiers in this table — deleting the wrong resource is not recoverable
 | EC2 instance | `i-073f80d829c459073` (`your-nust-server`, IP `13.201.208.155`) |
 | S3 bucket | `your-nust-uploads-k7q3` |
 | CloudFront distribution | `E1P8489MTV0Y4K` (`d3pkzuwdrai0xn.cloudfront.net`) |
-| Log groups | `/your-nust/app`, `/your-nust/nginx` (more after the three-service split) |
+| Log groups | `/your-nust/core`, `/your-nust/campus`, `/your-nust/matching`, `/your-nust/nginx` — **plus `/your-nust/app`**, which is retired but still holds data and still bills |
 | Alarms | `your-nust-high-cpu`, `your-nust-disk-full`, `your-nust-instance-down` |
 | SNS topic | `your-nust-alerts` |
 | Elastic IP | `13.201.208.155` — **confirmed Elastic**, must be disassociated *and* released |
@@ -84,9 +84,10 @@ Do this **after** the screenshots in step 0, not before.
 
 - [ ] CloudWatch → Alarms → delete `your-nust-high-cpu`, `your-nust-disk-full`,
       `your-nust-instance-down`.
-- [ ] CloudWatch → Log groups → delete `/your-nust/app`, `/your-nust/nginx`, **and any extra
-      groups added by the three-service split**. (Log data is billed for storage, and ours has no
-      retention limit set.)
+- [ ] CloudWatch → Log groups → delete **all five**: `/your-nust/core`, `/your-nust/campus`,
+      `/your-nust/matching`, `/your-nust/nginx`, and the retired `/your-nust/app`.
+      Log data is billed for storage and ours has no retention limit set, so the retired group keeps
+      costing until it is deleted — it is the easy one to miss, because nothing writes to it.
 - [ ] CloudWatch → delete any dashboard created for the project.
 - [ ] SNS → Topics → delete `your-nust-alerts`. Its subscriptions go with it.
 
