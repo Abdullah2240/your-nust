@@ -1,19 +1,12 @@
 # Runbook — Your NUST
 
-How to operate the live site: what runs where, how to start and stop it, how to check it is
-healthy, how to back it up, how to release a new version, how to roll back, and where to look when
-something breaks.
+How to operate the live site: what runs where, how to start, stop, update and scale it, how to check
+it is healthy, how to back it up, how to roll back, and where to look when something breaks.
 
 **Owner of this document:** Saniya (monitoring and operations).
-Deployment facts confirmed by Abdullah on 2026-12-12 and verified against the live site the same day.
-
-> ### ⚠️ A three-service split is in progress
-> Abdullah is splitting the single application container into **three services (core, campus and
-> matching)** for the final demo. The site address, server, bucket, CloudFront distribution and
-> region all **stay the same**, and the CloudWatch alarms do **not** need redoing. What changes:
-> the container names, the number of log groups, and the compose and nginx files.
-> **Sections marked 🔄 are written against the current single-app deployment and must be updated
-> when Abdullah sends the new compose and nginx files.**
+Current as of **v1.2.0**, the three-service deployment. Verified against
+[`deployment/README.md`](../deployment/README.md), the compose file and the nginx config on main,
+and against the live site.
 
 ## Deployment at a glance
 
@@ -21,126 +14,134 @@ Deployment facts confirmed by Abdullah on 2026-12-12 and verified against the li
 |---|---|
 | AWS region (everything lives here) | **`ap-south-1`** (Mumbai) |
 | Site address | **https://yournust.duckdns.org** |
-| EC2 instance | `i-073f80d829c459073` — name `your-nust-server`, type `t3.small`, IP `13.201.208.155` |
+| EC2 instance | `i-073f80d829c459073` — `your-nust-server`, `t3.small` (2 vCPU, 2 GB), Ubuntu 24.04 |
+| Elastic IP | `13.201.208.155` (must be released at teardown) |
 | S3 bucket (uploads) | `your-nust-uploads-k7q3` |
 | CloudFront | `https://d3pkzuwdrai0xn.cloudfront.net` (distribution `E1P8489MTV0Y4K`) |
 | Repo on the server | `/home/ubuntu/your-nust/app` |
-| Compose file | `/home/ubuntu/your-nust/deployment/docker-compose.prod.yml` |
-| nginx config | `/home/ubuntu/your-nust/deployment/nginx/default.conf` |
+| Deployment folder | `/home/ubuntu/your-nust/deployment` (compose file, `.env`, `nginx/`) |
+| Containers | `deployment-core-1`, `deployment-campus-1`, `deployment-matching-1`, `deployment-proxy-1` |
+| Log groups | `/your-nust/core`, `/your-nust/campus`, `/your-nust/matching`, `/your-nust/nginx` |
 | TLS | Let's Encrypt, auto-renewing. `http` 301-redirects to `https`. |
-| CloudWatch log groups | `/your-nust/app`, `/your-nust/nginx` |
-| SNS alert topic | `your-nust-alerts` |
+| SNS alert topic | `your-nust-alerts` (three confirmed Gmail subscribers) |
 | AWS console sign-in | https://se-315.signin.aws.amazon.com/console (user `saniya`, MFA on) |
 
-**Check the region selector reads `ap-south-1` (Mumbai) every time you open a service.** In any
-other region the instance list, the alarms and the log groups all look empty.
+**Check the region selector reads `ap-south-1` (Mumbai) every time you open a service.** In any other
+region the instance, the alarms and the log groups all look like they do not exist.
 
-The compose file and the nginx config **are not in this repository** — they live only on the server.
-Abdullah sent copies as `Saniya_Server_Files.zip`; keep them alongside this runbook when working on it.
-Both were read and checked against this runbook on 2026-12-12.
+> **`/your-nust/app` is dead.** It was the single-container log group before v1.1.0. It still exists
+> and still holds old data (so teardown must delete it), but nothing writes to it any more.
 
 ---
 
 ## 1. What runs where
 
-| Layer | What it is | Where |
-|---|---|---|
-| TLS + reverse proxy | nginx — terminates HTTPS, redirects `http`, forwards to the app | 🔄 container `deployment-proxy-1` |
-| Application | One Node 24 container: Express API **and** the built React site, port `5000` | 🔄 container `deployment-app-1` |
-| Database | MongoDB Atlas — managed, **not** AWS: separate console, separate bill | Atlas cloud |
-| Image uploads | S3 `your-nust-uploads-k7q3`, served via CloudFront `E1P8489MTV0Y4K` | AWS `ap-south-1` |
-| Email | SES over SMTP — sign-up verification, password reset | AWS |
-| Metrics, logs, alarms | CloudWatch, plus the CloudWatch agent for memory and disk | AWS |
-| Alert delivery | SNS `your-nust-alerts` → email to all three of us | AWS |
+Four containers on one EC2 instance. The three services are built from the **same image**; the
+`SERVICE` environment variable decides which role a container plays.
 
-Notes that matter when operating it:
+| Container | Role | Answers | Log group | Copies |
+|---|---|---|---|---|
+| `deployment-core-1` | Sign-in, users, notifications, reports, admin — **and the website itself** | `/api/auth`, `/api/users`, `/api/notifications`, `/api/reports`, `/api/admin`, and everything not listed below | `/your-nust/core` | **Keep one.** Its sign-in rate limits are counted in memory, so a second copy would let people around them |
+| `deployment-campus-1` | Cafeterias and Lost & Found, photo uploads to S3 | `/api/cafeterias`, `/api/lost-found` | `/your-nust/campus` | Scalable |
+| `deployment-matching-1` | Projects, carpool, requests | `/api/projects`, `/api/carpool`, `/api/requests` | `/your-nust/matching` | Scalable |
+| `deployment-proxy-1` | nginx — HTTPS, routing, the only thing reachable from the internet | ports 80 and 443 | `/your-nust/nginx` | One |
 
-- The app image is built from `Dockerfile` in this repo: a two-stage build that compiles the client,
-  then runs the server with production dependencies only. It `EXPOSE`s `5000` and carries its own
-  `HEALTHCHECK` polling `/api/health` every 30s — so a **database** outage surfaces as an
-  **unhealthy container**.
-- The app serves the React site itself (SPA fallback) when `NODE_ENV=production`. There is no
-  separate static-hosting layer.
-- Production environment variables: [`AWS.md`](AWS.md). Two easy traps — `CLIENT_URL` must match the
-  browser address **exactly** (`https://yournust.duckdns.org`, no trailing slash) or posting fails
-  with "Cross-site request blocked"; and with `S3_BUCKET` set, `AWS_REGION` and `ASSET_BASE_URL`
-  must be set too, or **the server refuses to start**.
-- The app holds **no AWS access keys**. S3 permission comes from the EC2 instance role
-  (`s3:PutObject`, `s3:DeleteObject` on `uploads/*`). Never add keys to `.env` to "fix" an upload error.
-- The certificate renews itself. If HTTPS ever warns about expiry, that is a real incident — check
-  the renewal timer on the server rather than waiting it out. certbot runs on the **host** (not in a
-  container), writes its challenge files to `deployment/certbot/www`, and nginx mounts
-  `/etc/letsencrypt` read-only.
-- **The app container is not reachable from the internet.** Compose `expose`s port 5000 on the
-  private Docker network only; nginx is the single published entry point (80 and 443). Keep it that
-  way — the app trusts exactly one proxy hop, so putting anything else in front of it breaks client
-  IP logging and rate limiting.
-- **Container logs reach CloudWatch through Docker's `awslogs` driver, not the CloudWatch agent.**
-  Both services declare it in the compose file with `awslogs-create-group: "true"`, which is why the
-  log groups already exist. The CloudWatch agent you install (Task 2) is **only** for memory and
-  disk metrics — the two things AWS cannot see from outside the instance.
-- **`.env` must contain `AWS_REGION`.** The compose file passes it straight to the logging driver as
-  `${AWS_REGION}`, so if it is missing or empty the containers fail to start with a logging-driver
-  error that looks nothing like a config problem.
-- nginx allows request bodies up to `3m` while the app caps images at 2 MB, so an oversized upload is
-  rejected by the app with a proper message rather than by nginx with a bare 413.
-- Verified live on 2026-12-12: HSTS (`max-age=31536000; includeSubDomains`), a CSP that whitelists
-  the CloudFront origin for images, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
-  and `X-Frame-Options: SAMEORIGIN` are all being sent. Security headers come from the **app**
-  (helmet), not from nginx — so they travel with the app container through the service split.
+Supporting pieces: **MongoDB Atlas** (managed, *not* AWS — separate console and separate bill),
+**S3 + CloudFront** for images, **SMTP over a project Gmail account** for outgoing mail (only `core`
+sends email), **CloudWatch** for metrics and logs, **SNS** for alerts.
+
+### Things that matter when operating it
+
+- **Only `core` can take the whole site down.** The proxy declares `depends_on: core:
+  service_healthy` — deliberately only `core`, so a problem in `campus` or `matching` cannot stop
+  nginx from starting.
+- **A `campus` or `matching` outage is contained.** nginx has `error_page 502 504 = @unavailable`
+  on those routes, so those paths return a clean JSON `503 UNAVAILABLE` — *"This part of the site is
+  briefly unavailable"* — while the rest of the site keeps working. Measured: `core` and `matching`
+  held 100% availability while `campus` was killed.
+- **Services talk to each other privately.** `matching` asks `core` to create notifications;
+  `core` asks `campus` and `matching` for admin dashboard counts. They authenticate with a shared
+  `INTERNAL_TOKEN`, and **nginx returns 404 for any `/internal` path**, so these calls cannot be
+  made from the internet.
+- **No service is published to the internet.** All three only `expose` port 5000 on the private
+  Docker network. nginx is the single entry point, and the services trust exactly one proxy hop —
+  putting anything else in front of nginx breaks client-IP logging and rate limiting.
+- **Each service gets only the settings it needs.** `campus` never sees the SMTP password; `core`
+  never gets the S3 bucket. A missing required setting **stops `docker compose` with a message
+  naming it**, rather than producing a half-working site.
+- **`.env` must contain `AWS_REGION`** — every container passes it to the `awslogs` log driver, so a
+  missing value fails container start with a logging error that looks unrelated to configuration.
+- **nginx picks up scaled copies within ~5 seconds** via Docker's DNS resolver (`valid=5s`), so
+  `--scale` needs no nginx change.
+- Known bottleneck from the v1.1.0 experiment: **`campus`**, because `/api/cafeterias/items` returns
+  ~62 KB (328 menu items) and one Node process is a single thread. Running `campus` at 2 copies cut
+  its median response time by 38%.
+- **A `t3.small` holds about six containers.** Two extra copies cost roughly 320 MB.
+- Security headers (HSTS, CSP allowing the CloudFront origin, `nosniff`, `Referrer-Policy`,
+  `X-Frame-Options`) come from the **app** via helmet, not from nginx — so they are identical on all
+  three services.
 
 ## 2. Getting a terminal on the server
 
 **AWS console → EC2 → Instances → `your-nust-server` → Connect → Session Manager tab → Connect.**
 No SSH key, no open port 22.
 
-**Run these two lines first, every session — the docker commands fail without them:**
+Session Manager logs you in as **`ssm-user`**, who cannot read `/home/ubuntu`. Switch user first:
 
 ```bash
 sudo su - ubuntu
 cd ~/your-nust/deployment
 ```
 
-Session Manager drops you in as `ssm-user`, which is not the user that owns the Docker setup.
+(Alternatively put `sudo` in front of each command, or use `sudo sh -c 'cd … && …'`. Switching to
+`ubuntu` once is less error-prone.)
 
-## 3. 🔄 Start, stop and restart
+**Every command in this runbook is run from `~/your-nust/deployment`.**
 
-Run from `~/your-nust/deployment`, after the two lines above.
+## 3. Start, stop, restart and scale
 
 ```bash
-# start, or pick up a changed .env or compose file
-docker compose --env-file .env -f docker-compose.prod.yml up -d
+# Check the compose file against .env without printing any secret
+docker compose --env-file .env -f docker-compose.prod.yml config -q
 
-# stop everything (the site goes fully offline)
+# Start, or apply a changed compose file or new code
+docker compose --env-file .env -f docker-compose.prod.yml up -d --build --remove-orphans
+
+# What is running, and is it healthy?
+docker compose --env-file .env -f docker-compose.prod.yml ps
+
+# Stop everything (the site goes fully offline)
 docker compose --env-file .env -f docker-compose.prod.yml down
 
-# restart just the application container
-docker compose --env-file .env -f docker-compose.prod.yml restart app
+# Update ONE service, others keep serving
+docker compose --env-file .env -f docker-compose.prod.yml up -d --build --no-deps --force-recreate matching
 
-# what is running, and is it healthy?
-docker compose --env-file .env -f docker-compose.prod.yml ps
+# Run more copies of a service, then go back to one
+docker compose --env-file .env -f docker-compose.prod.yml up -d --no-recreate --scale campus=2
+docker compose --env-file .env -f docker-compose.prod.yml up -d --no-recreate --scale campus=1
 ```
 
-> **After editing `.env`, use `up -d` — not `restart`.** A restart reuses the old environment
-> values, so the change silently does nothing and you end up debugging the wrong thing.
+Run `config -q` **before** any `up` that follows an edit — it catches a missing setting in a second,
+instead of halfway through a rebuild.
 
-`down` stops nginx too, so prefer `restart app` for an app-only problem. Uploaded images and
-database contents live in S3 and Atlas, so both survive either command.
+> **After editing `.env`, use `up -d` — not `restart`.** A restart reuses the old environment values,
+> so the change silently does nothing and you debug the wrong thing.
 
-> **If Atlas is down, `up -d` leaves the site completely offline.** The proxy declares
-> `depends_on: app: condition: service_healthy`, and the app's health check fails while the database
-> is unreachable — so nginx never starts, and visitors get a connection error rather than a page.
-> Fix the database first, then `up -d` again. This is the one failure mode where "the site is
-> totally gone" does **not** mean the server is gone.
+> **`--force-recreate` is required when redeploying the same code.** Without it Docker sees an
+> identical image and does nothing at all, which looks exactly like a deploy that worked.
+
+> **If Atlas is unreachable, `up -d` leaves the site completely offline.** `core` never becomes
+> healthy, so the proxy never starts and visitors get a connection error rather than a page. Fix the
+> database first, then `up -d` again. This is the one case where "the whole site is gone" does not
+> mean the server is gone.
 
 ### 🚫 Never run the seeder against the live site
 
 ```
-npm run seed        # DESTROYS THE PRODUCTION DATABASE
+npm run seed        # EMPTIES THE PRODUCTION DATABASE FIRST
 ```
 
-It wipes the database before inserting. It is a development command only. There is no undo beyond
-the backup in section 5.
+Development only. There is no undo beyond the backup in section 5.
 
 ## 4. Health check
 
@@ -150,12 +151,21 @@ curl -fsS https://yournust.duckdns.org/api/health
 
 | Response | Meaning | What to do |
 |---|---|---|
-| `{"ok":true,"data":{"status":"up","db":"up"}}` | Healthy | Nothing |
-| HTTP **503** `UNAVAILABLE` "Database not connected" | App running, **Atlas unreachable** | Section 7, "Health returns 503" |
-| Connection refused / timeout | App or proxy is down | `docker compose ps`, then section 7 |
+| `{"ok":true,"data":{"status":"up","db":"up"}}` | `core` and the database are healthy | Nothing |
+| HTTP **503** `UNAVAILABLE` on `/api/health` | `core` is up, **Atlas is unreachable** | Section 7, "Health returns 503" |
+| HTTP **503** `UNAVAILABLE` on `/api/cafeterias` or `/api/lost-found` only | **`campus` is down**, rest of the site fine | Section 7, "One service is down" |
+| HTTP **503** on `/api/projects`, `/api/carpool` or `/api/requests` only | **`matching` is down**, rest of the site fine | Same |
+| Connection refused / timeout on everything | `core` or the proxy is down | `docker compose ps`, then section 7 |
 | Certificate warning in the browser | Renewal has failed | Real incident — tell Abdullah, log it |
 
-Verified 2026-12-12: `HTTP 200`, `status: up`, `db: up`, ~0.5s response; `http` → `https` 301.
+Because `/api/health` is served by `core`, **it does not prove `campus` and `matching` are up.** For
+a full check, request one path per service:
+
+```bash
+curl -fsS -o /dev/null -w "core     %{http_code}\n" https://yournust.duckdns.org/api/health
+curl -fsS -o /dev/null -w "campus   %{http_code}\n" https://yournust.duckdns.org/api/cafeterias/items
+curl -fsS -o /dev/null -w "matching %{http_code}\n" https://yournust.duckdns.org/api/projects
+```
 
 ## 5. Backups
 
@@ -163,18 +173,15 @@ Verified 2026-12-12: `HTTP 200`, `status: up`, `db: up`, ~0.5s response; `http` 
 ~/backup.sh          # on the server, as ubuntu
 ```
 
-It writes to `~/backups` and **also tests the restore**, so a clean run proves the backup is usable
-rather than merely present.
+Writes to `~/backups` and **also tests the restore** — a run that ends with `RESTORE TEST PASSED`
+proves the backup is usable, not merely present.
 
 - Run it **before** any release, any `.env` change, and before teardown.
 - A backup whose restore test fails is an incident — log it.
-- Backups live on the instance, so they disappear with it. Copy the latest one off the server
-  before teardown (see [`TEARDOWN.md`](TEARDOWN.md) step 0).
+- Backups live on the instance, so they die with it. Copy the newest one off the server before
+  teardown (see [`TEARDOWN.md`](TEARDOWN.md) step 0).
 
-## 6. 🔄 Release a new version, and roll back
-
-> **Pending the three-service split.** The commands below are the current single-app procedure.
-> Re-verify them against Abdullah's new compose file before relying on them for the demo.
+## 6. Releasing and rolling back
 
 Nothing is automatic; CI only runs tests and a build.
 
@@ -182,25 +189,25 @@ Nothing is automatic; CI only runs tests and a build.
 
 ```bash
 sudo su - ubuntu
-~/backup.sh                                            # 1. back up first
-cd ~/your-nust/app && git fetch --tags
-git tag --list | tail -5                               # 2. note the tag you are coming FROM
-git checkout <new tag>
 cd ~/your-nust/deployment
-docker compose --env-file .env -f docker-compose.prod.yml up -d --build
-curl -fsS https://yournust.duckdns.org/api/health      # 3. must read status "up"
+
+~/backup.sh                                    # 1. wait for RESTORE TEST PASSED
+git -C ../app fetch origin main                # 2. pull the code
+git -C ../app merge --ff-only origin/main
+                                               # 3. if the compose file changed, copy the new one here
+docker compose --env-file .env -f docker-compose.prod.yml config -q
+docker compose --env-file .env -f docker-compose.prod.yml up -d --build --remove-orphans
+curl -fsS https://yournust.duckdns.org/api/health     # 4. must read status "up"
 ```
 
 Then run the smoke test (`Saniya_Tasks.md`, Task 7).
 
-**Roll back** — the same thing with the tag you noted:
+**Roll back:** check the code out at the previous tag **and** put the previous compose file back,
+then run the same `up -d --build --remove-orphans`.
 
-```bash
-cd ~/your-nust/app && git checkout <previous tag>
-cd ~/your-nust/deployment
-docker compose --env-file .env -f docker-compose.prod.yml up -d --build
-curl -fsS https://yournust.duckdns.org/api/health
-```
+> **Code and compose file must move together.** A newer compose file passes settings that older code
+> does not understand, and older code can be missing a setting the new compose file requires. Rolling
+> back only one of the two produces a failure that looks like neither.
 
 Record every rollback in [`INCIDENT_LOG.md`](INCIDENT_LOG.md).
 
@@ -208,30 +215,35 @@ Record every rollback in [`INCIDENT_LOG.md`](INCIDENT_LOG.md).
 
 In order:
 
-1. **`/api/health`** — separates "app down" from "database down" in one request (section 4).
-2. **Which alarm fired** tells you where to look:
+1. **Which paths fail?** That names the service — see the table in section 4. One service failing
+   while the rest works is the normal, contained case.
+2. **Which alarm fired?**
    | Alarm | Means |
    |---|---|
    | `your-nust-high-cpu` | CPU over 70% for 10 minutes — real load, or a runaway process |
-   | `your-nust-disk-full` | Disk over 80% — usually Docker images and logs piling up |
+   | `your-nust-disk-full` | Root disk over 80% — usually Docker images and logs piling up |
    | `your-nust-instance-down` | EC2 status check failing — the instance itself is unwell |
-3. **CloudWatch log groups** — `/your-nust/app` for application errors and stack traces,
-   `/your-nust/nginx` for request-level problems (which URL, which status).
-   Note the difference in volume: **nginx records every request, the app records only startup and
-   errors.** So a quiet `/your-nust/app` means no errors, not a broken logger — and anything needing
-   per-request evidence (the load test) must come from the nginx group. Each app log stream
-   corresponds to one container start, which makes the stream list a rough restart history.
-4. **`docker compose ps`** — any container `exited` or `unhealthy`?
-5. **`docker compose logs --tail=100 app`** on the server, if CloudWatch is lagging.
+
+   These three watch **instance** metrics, so they are unaffected by the service split. None of them
+   fires when a single service dies — that shows up as 503s on that service's paths.
+3. **The right log group:** `/your-nust/core`, `/your-nust/campus`, `/your-nust/matching` for
+   application errors; `/your-nust/nginx` for which URL returned which status.
+4. **`docker compose ps`** — anything `exited` or `unhealthy`?
+5. **`docker compose logs --tail=100 <service>`** on the server, if CloudWatch is lagging.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Health returns 503 | Atlas unreachable: cluster paused, IP access list, or wrong `MONGO_URI` | Check the Atlas console. Database is **Anosh's** area. |
-| Site loads, images broken | `ASSET_BASE_URL` wrong, or CloudFront/S3 permissions | Compare `.env` to `AWS.md`; check the URL the API actually returns |
-| Posting fails, "Cross-site request blocked" | `CLIENT_URL` ≠ the browser address exactly | Fix `CLIENT_URL`, then **`up -d`** (not `restart`) |
-| Container exits immediately | `S3_BUCKET` set without `AWS_REGION` or `ASSET_BASE_URL` | Set both — the server refuses to start otherwise |
+| **One service is down** (503 JSON on its paths only) | Container stopped or crashed | `docker compose ps`, then `docker start deployment-<service>-1`, or `up -d --no-deps --force-recreate <service>` |
+| A stopped container did **not** come back by itself | **`docker kill` counts as a manual stop**, so `restart: unless-stopped` does not apply. The policy covers crashes, OOM kills and Docker/host restarts | Start it by hand: `docker start deployment-campus-1` |
+| `/api/health` returns 503 | Atlas unreachable: cluster paused, IP access list, wrong `MONGO_URI` | Atlas console. Database is **Anosh's** area |
+| Whole site unreachable | `core` unhealthy (so the proxy never started), or the proxy is down | Fix `core` / the database first, then `up -d` |
+| nginx config edited but nothing changed | **Compose does not recreate the proxy when only `nginx/default.conf` changes** | `docker restart deployment-proxy-1` |
+| Redeploy "worked" but the code is unchanged | Docker saw an identical image | Add `--force-recreate` |
+| Compose refuses to start, naming a setting | That required variable is missing from `.env` | Add it, then `config -q`, then `up -d` |
+| Site loads, images broken | `ASSET_BASE_URL` wrong, or CloudFront/S3 permissions | Check `campus`'s settings; check the URL the API actually returns |
+| Posting fails, "Cross-site request blocked" | `CLIENT_URL` ≠ the browser address exactly | Fix it, then **`up -d`** (not `restart`) |
 | A config change had no effect | `restart` was used instead of `up -d` | `up -d` |
-| No verification or reset emails | SES SMTP settings, or sender not verified | Check `SMTP_*` and `MAIL_FROM`. **Known broken as of 2026-12-12 — Abdullah is fixing sign-up email.** |
+| No verification or reset emails | SMTP settings on `core`, or the sender | Only `core` sends mail. Note: mail from **SES never reached any `@seecs.edu.pk` address**; the project now sends from a Gmail account. Test with Gmail before assuming the mailer is broken |
 | Disk alarm | Old Docker images and build layers | `docker system prune -f` (leaves running containers alone) |
 | Certificate expired | Let's Encrypt renewal failed | Abdullah — do not re-issue it yourself |
 
@@ -241,7 +253,7 @@ If the instance itself is gone or unreachable, that is Abdullah's. Do not termin
 
 | Area | Person |
 |---|---|
-| Server, containers, deployment, releases, AWS account and IAM, the service split | **Abdullah** |
+| Server, containers, deployment, releases, AWS account and IAM | **Abdullah** |
 | Database (Atlas), S3 storage, backups | **Anosh** |
 | Monitoring, alarms, logs, load testing, this runbook | **Saniya** |
 
@@ -250,6 +262,10 @@ GitHub. Send them privately.
 
 ## 9. Related documents
 
+- [`../deployment/README.md`](../deployment/README.md) — the authoritative deployment guide
 - [`AWS.md`](AWS.md) — production environment variables
 - [`INCIDENT_LOG.md`](INCIDENT_LOG.md) — record of what went wrong
 - [`TEARDOWN.md`](TEARDOWN.md) — shutting everything down after marking
+- [`../experiment/EXPERIMENT_RESULTS.md`](../experiment/EXPERIMENT_RESULTS.md) — the v1.1.0 load
+  experiment and operational scenarios
+- [`loadtest.js`](loadtest.js) — the k6 script for the second set of load measurements
