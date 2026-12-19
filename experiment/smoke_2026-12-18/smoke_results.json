@@ -1,0 +1,232 @@
+{
+  "ranAt": "2026-12-18T15:47:36.385Z",
+  "site": "https://yournust.duckdns.org",
+  "passed": 32,
+  "total": 32,
+  "results": [
+    {
+      "id": "T1",
+      "area": "Security",
+      "check": "Valid HTTPS certificate",
+      "pass": true,
+      "detail": "CN=yournust.duckdns.org, issuer Let's Encrypt YE1, TLSv1.3, expires Mar 12 08:10:24 2027 GMT (84 days)"
+    },
+    {
+      "id": "T2",
+      "area": "Security",
+      "check": "HTTP redirects to HTTPS",
+      "pass": true,
+      "detail": "301 -> https://yournust.duckdns.org/lost-found"
+    },
+    {
+      "id": "T3",
+      "area": "Security",
+      "check": "Security headers on the home page",
+      "pass": true,
+      "detail": "HSTS: max-age=31536000; includeSubDomains; X-Content-Type-Options: nosniff; X-Frame-Options: SAMEORIGIN"
+    },
+    {
+      "id": "T4",
+      "area": "Security",
+      "check": "Internal service endpoint is not reachable from the internet",
+      "pass": true,
+      "detail": "POST /internal/notifications -> 404"
+    },
+    {
+      "id": "T5",
+      "area": "Security",
+      "check": "Signed-in API refuses anonymous callers",
+      "pass": true,
+      "detail": "GET /api/notifications -> 401"
+    },
+    {
+      "id": "T6",
+      "area": "Security",
+      "check": "Carpool (verified members only) refuses anonymous callers",
+      "pass": true,
+      "detail": "GET /api/carpool -> 401"
+    },
+    {
+      "id": "T7",
+      "area": "Security",
+      "check": "Sign-in with wrong credentials is rejected",
+      "pass": true,
+      "detail": "401 {\"ok\":false,\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Email or password is incorrect\"}}"
+    },
+    {
+      "id": "S1",
+      "area": "Services",
+      "check": "Health check reports app and database up",
+      "pass": true,
+      "detail": "200 {\"ok\":true,\"data\":{\"status\":\"up\",\"db\":\"up\"}} (66 ms)"
+    },
+    {
+      "id": "S-/api/health",
+      "area": "Services",
+      "check": "/api/health is answered by core",
+      "pass": true,
+      "detail": "200, X-Served-By: core@b843b33182f7 (67 ms)"
+    },
+    {
+      "id": "S-/api/cafeterias/summary",
+      "area": "Services",
+      "check": "/api/cafeterias/summary is answered by campus",
+      "pass": true,
+      "detail": "200, X-Served-By: campus@a177c447538d (85 ms)"
+    },
+    {
+      "id": "S-/api/lost-found",
+      "area": "Services",
+      "check": "/api/lost-found is answered by campus",
+      "pass": true,
+      "detail": "200, X-Served-By: campus@a177c447538d (79 ms)"
+    },
+    {
+      "id": "S-/api/projects",
+      "area": "Services",
+      "check": "/api/projects is answered by matching",
+      "pass": true,
+      "detail": "200, X-Served-By: matching@f4102703dbb6 (75 ms)"
+    },
+    {
+      "id": "S6",
+      "area": "Services",
+      "check": "Unknown API path returns a clean 404",
+      "pass": true,
+      "detail": "404"
+    },
+    {
+      "id": "D1",
+      "area": "Data",
+      "check": "Cafeteria menu loads from MongoDB Atlas",
+      "pass": true,
+      "detail": "total 328 menu items"
+    },
+    {
+      "id": "D2",
+      "area": "Data",
+      "check": "Lost & Found listings load",
+      "pass": true,
+      "detail": "2 open listings: White Mug, Black Watch"
+    },
+    {
+      "id": "D3",
+      "area": "Storage",
+      "check": "Listing photo is served by CloudFront from S3",
+      "pass": true,
+      "detail": "200 image/jpeg 1668 B, x-cache: Hit from cloudfront, https://d3pkzuwdrai0xn.cloudfront.net/uploads/826fae072b293fee4e30d684b2547bb9.jpg"
+    },
+    {
+      "id": "D4",
+      "area": "Storage",
+      "check": "The same photo is NOT readable straight from the S3 bucket",
+      "pass": true,
+      "detail": "direct S3 GET -> 403"
+    },
+    {
+      "id": "D5",
+      "area": "Data",
+      "check": "Project listings load (matching service)",
+      "pass": true,
+      "detail": "0 approved projects"
+    },
+    {
+      "id": "U1",
+      "area": "User flow",
+      "check": "Home page loads with live Lost & Found panel",
+      "pass": true,
+      "detail": "rendered in 1674 ms, title \"Your NUST\""
+    },
+    {
+      "id": "U2",
+      "area": "User flow",
+      "check": "Dish search from the home page opens matching cafeteria items",
+      "pass": true,
+      "detail": "https://yournust.duckdns.org/cafeterias?q=biryani shows 3 matches for \"biryani\""
+    },
+    {
+      "id": "U3",
+      "area": "User flow",
+      "check": "Cafeterias page lists menus with prices",
+      "pass": true,
+      "detail": "328 dishes across C1 to C3; 328 rows shown, first: \"Roti C1 Breads Rs 20\""
+    },
+    {
+      "id": "U4",
+      "area": "User flow",
+      "check": "Lost & Found browse shows listings with photos",
+      "pass": true,
+      "detail": "2 listings open, 1 CloudFront photo(s) rendered"
+    },
+    {
+      "id": "U5",
+      "area": "User flow",
+      "check": "Lost & Found detail page opens",
+      "pass": true,
+      "detail": "opened /lost-found/6b1ec788586c6e7a517d0fdf"
+    },
+    {
+      "id": "U6",
+      "area": "User flow",
+      "check": "Projects page loads (matching service)",
+      "pass": true,
+      "detail": "heading \"Projects\""
+    },
+    {
+      "id": "U7",
+      "area": "User flow",
+      "check": "Carpool is protected: anonymous visitor is sent to sign in",
+      "pass": true,
+      "detail": "redirected to /signin?next=%2Fcarpool"
+    },
+    {
+      "id": "U8",
+      "area": "User flow",
+      "check": "Posting a listing requires sign-in",
+      "pass": true,
+      "detail": "redirected to /signin"
+    },
+    {
+      "id": "U9",
+      "area": "User flow",
+      "check": "Sign-in form rejects a wrong password with a message",
+      "pass": true,
+      "detail": "message shown: \"Email or password is incorrect\""
+    },
+    {
+      "id": "U10",
+      "area": "User flow",
+      "check": "Sign-up page only accepts NUST email domains",
+      "pass": true,
+      "detail": "page explains the NUST email requirement"
+    },
+    {
+      "id": "U11",
+      "area": "User flow",
+      "check": "Unknown page shows the Not Found page",
+      "pass": true,
+      "detail": "\"We couldn't find that page.\" shown with a Go home link"
+    },
+    {
+      "id": "U12",
+      "area": "User flow",
+      "check": "Dark mode toggle works",
+      "pass": true,
+      "detail": "theme attribute changed on <html>"
+    },
+    {
+      "id": "U13",
+      "area": "User flow",
+      "check": "Mobile layout (390 px) has no sideways scrolling",
+      "pass": true,
+      "detail": "fits the screen"
+    },
+    {
+      "id": "U14",
+      "area": "User flow",
+      "check": "No JavaScript errors in the browser console",
+      "pass": true,
+      "detail": "1 console messages (expected 401s from anonymous /me checks excluded): Failed to load resource: the server responded with a status of 401 ()"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "name": "smoke",
+  "vus": 3,
+  "duration_s": 10,
+  "think_ms": 500,
+  "mix": "all",
+  "started": "2026-12-13T16:02:38.101Z",
+  "ended": "2026-12-13T16:02:48.266Z",
+  "requests": 39,
+  "errors": 0,
+  "error_rate_pct": 0,
+  "throughput_rps": 3.8,
+  "mean_ms": 136.5,
+  "p50_ms": 74.1,
+  "p95_ms": 233.2,
+  "p99_ms": 778,
+  "max_ms": 778,
+  "by_service": {
+    "campus": {
+      "requests": 23,
+      "errors": 0,
+      "p50_ms": 153.6,
+      "p95_ms": 233.2
+    },
+    "core": {
+      "requests": 7,
+      "errors": 0,
+      "p50_ms": 69.5,
+      "p95_ms": 210.5
+    },
+    "matching": {
+      "requests": 9,
+      "errors": 0,
+      "p50_ms": 72,
+      "p95_ms": 208.4
+    }
+  },
+  "timeline": [
+    {
+      "second": 0,
+      "requests": 1,
+      "errors": 0,
+      "mean_ms": 778
+    },
+    {
+      "second": 1,
+      "requests": 2,
+      "errors": 0,
+      "mean_ms": 153.4
+    },
+    {
+      "second": 2,
+      "requests": 2,
+      "errors": 0,
+      "mean_ms": 151.4
+    },
+    {
+      "second": 3,
+      "requests": 4,
+      "errors": 0,
+      "mean_ms": 146.2
+    },
+    {
+      "second": 4,
+      "requests": 5,
+      "errors": 0,
+      "mean_ms": 187
+    },
+    {
+      "second": 5,
+      "requests": 6,
+      "errors": 0,
+      "mean_ms": 99.4
+    },
+    {
+      "second": 6,
+      "requests": 4,
+      "errors": 0,
+      "mean_ms": 93.6
+    },
+    {
+      "second": 7,
+      "requests": 5,
+      "errors": 0,
+      "mean_ms": 86.4
+    },
+    {
+      "second": 8,
+      "requests": 5,
+      "errors": 0,
+      "mean_ms": 101.7
+    },
+    {
+      "second": 9,
+      "requests": 5,
+      "errors": 0,
+      "mean_ms": 101.3
+    },
+    {
+      "second": 10,
+      "requests": 0,
+      "errors": 0,
+      "mean_ms": 0
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "Low": {
+    "cost": {
+      "compute": 16.352,
+      "storage": 1.8755000000000002,
+      "network": 3.65,
+      "operations": 32.0,
+      "other": 1.03,
+      "total": 54.9075
+    },
+    "revenue": {
+      "subscription": 52.0,
+      "vendors": 10.0,
+      "total": 62.0
+    },
+    "profit": 7.092500000000001,
+    "per_user": 0.183025,
+    "per_request": 0.9151250000000001,
+    "breakeven_mau": 122.2431077694235
+  },
+  "Normal": {
+    "cost": {
+      "compute": 16.352,
+      "storage": 17.0865,
+      "network": 3.65,
+      "operations": 64.0,
+      "other": 1.3,
+      "total": 102.38850000000001
+    },
+    "revenue": {
+      "subscription": 120.0,
+      "vendors": 30.0,
+      "total": 150.0
+    },
+    "profit": 47.61149999999999,
+    "per_user": 0.051194250000000004,
+    "per_request": 0.14220625,
+    "breakeven_mau": 805.2321204516941
+  },
+  "Peak": {
+    "cost": {
+      "compute": 32.704,
+      "storage": 62.494,
+      "network": 20.044999999999998,
+      "operations": 130.01,
+      "other": 2.0,
+      "total": 247.253
+    },
+    "revenue": {
+      "subscription": 360.0,
+      "vendors": 40.0,
+      "total": 400.0
+    },
+    "profit": 152.747,
+    "per_user": 0.030906624999999997,
+    "per_request": 0.10302208333333333,
+    "breakeven_mau": 4169.354231974921
+  }
+}

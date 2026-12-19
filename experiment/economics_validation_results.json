@@ -1,0 +1,126 @@
+{
+  "avg_request_bytes": 22020.8,
+  "scenarios": {
+    "Low": {
+      "requests_month": 60000,
+      "avg_rps": 0.023148148148148147,
+      "peak_hour_rps": 0.23148148148148145,
+      "egress_gb": 1.82502,
+      "vcpu_hours_used": 0.17637800316249186,
+      "cpu_share_of_month": 0.00012080685148115881,
+      "headroom_vs_measured_peak": 324.86400000000003
+    },
+    "Normal": {
+      "requests_month": 720000,
+      "avg_rps": 0.2777777777777778,
+      "peak_hour_rps": 2.7777777777777777,
+      "egress_gb": 19.213456,
+      "vcpu_hours_used": 2.1165360379499023,
+      "cpu_share_of_month": 0.0014496822177739058,
+      "headroom_vs_measured_peak": 27.072000000000003
+    },
+    "Peak": {
+      "requests_month": 2400000,
+      "avg_rps": 0.9259259259259259,
+      "peak_hour_rps": 9.25925925925926,
+      "egress_gb": 66.28384,
+      "vcpu_hours_used": 7.055120126499674,
+      "cpu_share_of_month": 0.004832274059246352,
+      "headroom_vs_measured_peak": 8.1216
+    }
+  },
+  "model": {
+    "Low": {
+      "a2": {
+        "compute": 16.352,
+        "storage": 1.8755000000000002,
+        "network": 3.65,
+        "operations": 32.0,
+        "other": 1.03,
+        "total": 54.9075
+      },
+      "validated": {
+        "compute": 16.352,
+        "storage": 1.8755000000000002,
+        "network": 3.65,
+        "operations": 32.0,
+        "other": 1.03,
+        "total": 54.9075
+      },
+      "revenue": 62.0,
+      "a2_profit": 7.092500000000001,
+      "validated_profit": 7.092500000000001,
+      "a2_per_1k": 0.9151250000000001,
+      "validated_per_1k": 0.9151250000000001,
+      "a2_breakeven": 122.2431077694235,
+      "validated_breakeven": 122.2431077694235,
+      "aws_a2": 21.9075,
+      "aws_validated": 21.9075,
+      "infra_only_validated": 22.9075
+    },
+    "Normal": {
+      "a2": {
+        "compute": 16.352,
+        "storage": 17.0865,
+        "network": 3.65,
+        "operations": 64.0,
+        "other": 1.3,
+        "total": 102.38850000000001
+      },
+      "validated": {
+        "compute": 16.352,
+        "storage": 17.0865,
+        "network": 3.65,
+        "operations": 64.0,
+        "other": 1.3,
+        "total": 102.38850000000001
+      },
+      "revenue": 150.0,
+      "a2_profit": 47.61149999999999,
+      "validated_profit": 47.61149999999999,
+      "a2_per_1k": 0.14220625,
+      "validated_per_1k": 0.14220625,
+      "a2_breakeven": 805.2321204516941,
+      "validated_breakeven": 805.2321204516941,
+      "aws_a2": 22.388500000000004,
+      "aws_validated": 22.388500000000004,
+      "infra_only_validated": 38.38850000000001
+    },
+    "Peak": {
+      "a2": {
+        "compute": 32.704,
+        "storage": 62.494,
+        "network": 20.044999999999998,
+        "operations": 130.01,
+        "other": 2.0,
+        "total": 247.253
+      },
+      "validated": {
+        "compute": 16.352,
+        "storage": 62.494,
+        "network": 3.65,
+        "operations": 128.0,
+        "other": 2.0,
+        "total": 212.496
+      },
+      "revenue": 400.0,
+      "a2_profit": 152.747,
+      "validated_profit": 187.504,
+      "a2_per_1k": 0.10302208333333333,
+      "validated_per_1k": 0.08854000000000001,
+      "a2_breakeven": 4169.354231974921,
+      "validated_breakeven": 3297.7053291536054,
+      "aws_a2": 58.253,
+      "aws_validated": 23.496000000000002,
+      "infra_only_validated": 84.49600000000001
+    }
+  },
+  "cpu_ms_per_request": {
+    "Low": 26.19047619047619,
+    "Normal": 11.336405529953918,
+    "Peak": 9.893617021276597,
+    "Peak, scaled out": 10.518018018018019
+  },
+  "marginal_cpu_ms": 10.582680189749512,
+  "sustained_stress_credit_cost": 19.491000000000003
+}

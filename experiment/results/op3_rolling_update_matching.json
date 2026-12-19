@@ -1,0 +1,25 @@
+{
+  "name": "op3_rolling_update_matching",
+  "started": "2026-12-13T16:15:26.478Z",
+  "duration_s": 60,
+  "services": {
+    "core": {
+      "polls": 213,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    },
+    "campus": {
+      "polls": 186,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    },
+    "matching": {
+      "polls": 212,
+      "failed_polls": 0,
+      "availability_pct": 100,
+      "outages": []
+    }
+  }
+}
