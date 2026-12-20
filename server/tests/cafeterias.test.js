@@ -41,14 +41,29 @@ test('search matches the name, and special regex characters never crash', async 
   assert.equal(paren.status, 200);
 });
 
-test('minPrice is inclusive and maxPrice is exclusive', async () => {
-  const under150 = await request(app).get('/api/cafeterias/items').query({ minPrice: 0, maxPrice: 150 });
+test('minPrice and maxPrice are both inclusive', async () => {
+  const under150 = await request(app).get('/api/cafeterias/items').query({ minPrice: 0, maxPrice: 149 });
   assert.equal(under150.status, 200);
   assert.ok(!names(under150.body).includes('Pakora Plate'));
+
+  const upTo150 = await request(app).get('/api/cafeterias/items').query({ maxPrice: 150 });
+  assert.equal(upTo150.status, 200);
+  assert.ok(names(upTo150.body).includes('Pakora Plate')); // exactly Rs 150
 
   const mid = await request(app).get('/api/cafeterias/items').query({ minPrice: 150, maxPrice: 300 });
   assert.equal(mid.status, 200);
   assert.ok(names(mid.body).includes('Pakora Plate'));
+});
+
+test('minPrice above maxPrice is a 400 on maxPrice', async () => {
+  const res = await request(app).get('/api/cafeterias/items').query({ minPrice: 500, maxPrice: 100 });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.code, 'VALIDATION');
+  assert.ok(res.body.error.fields.maxPrice);
+
+  const equal = await request(app).get('/api/cafeterias/items').query({ minPrice: 250, maxPrice: 250 });
+  assert.equal(equal.status, 200);
+  assert.deepEqual(names(equal.body), ['Chicken Biryani']);
 });
 
 test('sort=price_desc puts the most expensive dish first', async () => {

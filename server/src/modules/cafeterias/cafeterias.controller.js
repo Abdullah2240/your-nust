@@ -52,8 +52,9 @@ export async function listItems(req, res) {
   if (q) filter.name = new RegExp(escapeRegex(q), 'i');
   if (minPrice !== undefined || maxPrice !== undefined) {
     filter.price = {};
-    if (minPrice !== undefined) filter.price.$gte = minPrice; // inclusive
-    if (maxPrice !== undefined) filter.price.$lt = maxPrice;  // exclusive
+    // Both ends are inclusive, so ?maxPrice=50 includes a Rs 50 dish.
+    if (minPrice !== undefined) filter.price.$gte = minPrice;
+    if (maxPrice !== undefined) filter.price.$lte = maxPrice;
   }
   const isAdmin = req.user?.role === 'admin';
   if (!(isAdmin && includeUnavailable === 'true')) filter.isAvailable = true;

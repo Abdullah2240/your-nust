@@ -10,9 +10,10 @@ import './cafeterias.css';
 
 const PRICE_RANGES = [
   { value: '', label: 'Any price' },
-  { value: '0-150', label: 'Under Rs 150' },
+  // The API treats both ends as inclusive and prices are whole rupees, so the buckets don't overlap.
+  { value: '0-149', label: 'Under Rs 150' },
   { value: '150-300', label: 'Rs 150 to 300' },
-  { value: '300-100000', label: 'Rs 300 and above' },
+  { value: '301-100000', label: 'Above Rs 300' },
 ];
 
 const SORTS = [
