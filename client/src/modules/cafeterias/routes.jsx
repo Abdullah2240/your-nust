@@ -1,4 +1,6 @@
-import CafeteriasPage from './CafeteriasPage.jsx';
+import { lazy } from 'react';
+
+const CafeteriasPage = lazy(() => import('./CafeteriasPage.jsx'));
 
 export const routes = [
   { path: '/cafeterias', element: <CafeteriasPage /> },

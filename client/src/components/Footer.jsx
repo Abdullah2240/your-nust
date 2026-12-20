@@ -10,14 +10,14 @@ export default function Footer() {
           <p>A community noticeboard for the H-12 campus. Built by students of BESE-15A for CS344 Web Engineering.</p>
         </div>
         <div>
-          <h4>Modules</h4>
+          <h2>Modules</h2>
           <Link to="/cafeterias">Cafeterias</Link>
           <Link to="/lost-found">Lost &amp; Found</Link>
           <Link to="/projects">Projects</Link>
           <Link to="/carpool">Carpool</Link>
         </div>
         <div>
-          <h4>Help</h4>
+          <h2>Help</h2>
           <Link to="/about">About</Link>
           <Link to="/safety">Safety guidelines</Link>
           <Link to="/safety#reporting">Report a post</Link>

@@ -1,6 +1,8 @@
+import { lazy } from 'react';
 import RequireAuth from '../../components/RequireAuth.jsx';
-import Profile from './Profile.jsx';
-import MyPosts from './MyPosts.jsx';
+
+const Profile = lazy(() => import('./Profile.jsx'));
+const MyPosts = lazy(() => import('./MyPosts.jsx'));
 
 export const routes = [
   { path: '/me/profile', element: <RequireAuth><Profile /></RequireAuth> },

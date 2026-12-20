@@ -22,7 +22,7 @@ export default function LostItemCard({ item }) {
             : <Icon name={CATEGORY_ICON[item.category] || 'lost'} />}
         </div>
         <div className="card-body">
-          <h3>{item.itemName}</h3>
+          <h2 className="h3">{item.itemName}</h2>
           <span className="meta">{item.location} · {formatRelative(item.date)}</span>
           <span><Chip>{item.type}</Chip></span>
           <div className="card-foot">

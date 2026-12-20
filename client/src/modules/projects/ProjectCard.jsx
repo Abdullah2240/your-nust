@@ -8,7 +8,7 @@ export default function ProjectCard({ project, onInterest }) {
   return (
     <Card as="article" className="pcard">
       <div className="row between">
-        <h3><Link className="link-title" to={`/projects/${project.id}`}>{project.title}</Link></h3>
+        <h2 className="h3"><Link className="link-title" to={`/projects/${project.id}`}>{project.title}</Link></h2>
         <StatusDot status={project.status} />
       </div>
       <p className="meta clamp3" style={{ fontSize: 15, lineHeight: '24px' }}>{project.description}</p>
