@@ -177,7 +177,7 @@ const MENUS = {
     ['Lachha Paratha', 'Breakfast', 100],
     ['Fried Omelette', 'Breakfast', 60],
     ['Omelette Cheese', 'Breakfast', 120],
-    ['Bread Slice', 'Breakfast', 30],
+    ['Bread Slice', 'Breads', 30],
     ['Small Fries', 'Fast food', 130],
     ['Large Fries', 'Fast food', 240],
     ['Pakora Half', 'Snacks', 150],

@@ -4,8 +4,9 @@ import { escapeRegex } from '../../lib/regex.js';
 import { CAFETERIAS } from '../../lib/constants.js';
 import { MenuItem } from './menuItem.model.js';
 
-// Categories that never count as the "cheapest meal" on the compare strip.
-const NON_MEAL_CATEGORIES = ['Drinks', 'Breads'];
+// Categories that never count as the "cheapest meal" on the compare strip: sides, snacks,
+// sweets and drinks are not a meal on their own.
+const NON_MEAL_CATEGORIES = ['Drinks', 'Breads', 'Snacks', 'Desserts'];
 
 // Market-rate dishes have no price, so both price sorts put them after the priced ones.
 const SORTS = {

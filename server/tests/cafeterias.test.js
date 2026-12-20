@@ -90,6 +90,18 @@ test('summary covers C1 to C3 in order, skipping drinks, breads and unavailable 
   assert.equal(c3.cheapest, null); // Naan is Breads, Kheer is unavailable
 });
 
+test('summary cheapest skips snacks and desserts too', async () => {
+  await MenuItem.create([
+    { cafeteria: 'C3', name: 'Cone Ice Cream Small', category: 'Desserts', price: 80 },
+    { cafeteria: 'C3', name: 'Samosa', category: 'Snacks', price: 50 },
+    { cafeteria: 'C3', name: 'Daal Chawal', category: 'Rice', price: 200 },
+  ]);
+  const res = await request(app).get('/api/cafeterias/summary');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data[1].cheapest.name, 'Zinger Burger'); // Pakora Plate is a snack
+  assert.deepEqual(res.body.data[2].cheapest, { name: 'Daal Chawal', price: 200 });
+});
+
 test('members cannot create items; admin validation and duplicates are rejected', async () => {
   const member = await createUser();
   const memberAgent = await agentFor(member);
