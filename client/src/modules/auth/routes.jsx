@@ -1,8 +1,10 @@
-import SignIn from './SignIn.jsx';
-import SignUp from './SignUp.jsx';
-import VerifyEmail from './VerifyEmail.jsx';
-import ForgotPassword from './ForgotPassword.jsx';
-import ResetPassword from './ResetPassword.jsx';
+import { lazy } from 'react';
+
+const SignIn = lazy(() => import('./SignIn.jsx'));
+const SignUp = lazy(() => import('./SignUp.jsx'));
+const VerifyEmail = lazy(() => import('./VerifyEmail.jsx'));
+const ForgotPassword = lazy(() => import('./ForgotPassword.jsx'));
+const ResetPassword = lazy(() => import('./ResetPassword.jsx'));
 
 export const routes = [
   { path: '/signin', element: <SignIn /> },

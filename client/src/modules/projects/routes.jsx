@@ -1,7 +1,9 @@
+import { lazy } from 'react';
 import RequireAuth from '../../components/RequireAuth.jsx';
-import ProjectsBrowse from './ProjectsBrowse.jsx';
-import ProjectDetail from './ProjectDetail.jsx';
-import ProjectForm from './ProjectForm.jsx';
+
+const ProjectsBrowse = lazy(() => import('./ProjectsBrowse.jsx'));
+const ProjectDetail = lazy(() => import('./ProjectDetail.jsx'));
+const ProjectForm = lazy(() => import('./ProjectForm.jsx'));
 
 export const routes = [
   { path: '/projects', element: <ProjectsBrowse /> },

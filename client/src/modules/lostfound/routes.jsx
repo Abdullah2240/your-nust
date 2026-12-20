@@ -1,7 +1,9 @@
+import { lazy } from 'react';
 import RequireAuth from '../../components/RequireAuth.jsx';
-import LostFoundBrowse from './LostFoundBrowse.jsx';
-import LostFoundCreate from './LostFoundCreate.jsx';
-import LostFoundDetail from './LostFoundDetail.jsx';
+
+const LostFoundBrowse = lazy(() => import('./LostFoundBrowse.jsx'));
+const LostFoundCreate = lazy(() => import('./LostFoundCreate.jsx'));
+const LostFoundDetail = lazy(() => import('./LostFoundDetail.jsx'));
 
 export const routes = [
   { path: '/lost-found', element: <LostFoundBrowse /> },

@@ -1,7 +1,9 @@
+import { lazy } from 'react';
 import RequireAuth from '../../components/RequireAuth.jsx';
-import CarpoolBrowse from './CarpoolBrowse.jsx';
-import RideDetail from './RideDetail.jsx';
-import RideForm from './RideForm.jsx';
+
+const CarpoolBrowse = lazy(() => import('./CarpoolBrowse.jsx'));
+const RideDetail = lazy(() => import('./RideDetail.jsx'));
+const RideForm = lazy(() => import('./RideForm.jsx'));
 
 // Carpool is for verified members only, so every page is guarded.
 export const routes = [
