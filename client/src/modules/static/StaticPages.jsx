@@ -59,7 +59,7 @@ export function Safety() {
 export function NotFound() {
   return (
     <div className="wrap body">
-      <EmptyState title="We couldn't find that page.">
+      <EmptyState title="We couldn't find that page." titleAs="h1">
         <Button as={Link} to="/" variant="tertiary">Go home</Button>
       </EmptyState>
     </div>
