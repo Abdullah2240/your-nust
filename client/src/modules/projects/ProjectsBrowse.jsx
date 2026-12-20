@@ -45,6 +45,7 @@ export default function ProjectsBrowse() {
     [picked.join(','), department, status, size, q, page],
   );
 
+  const filtered = picked.length > 0 || Boolean(department || status || size || q);
   const toggleSkill = (s) => update({ skill: (picked.includes(s) ? picked.filter((x) => x !== s) : [...picked, s]).join(',') });
 
   return (
@@ -85,9 +86,15 @@ export default function ProjectsBrowse() {
               <>
                 <p className="count" aria-live="polite">{data.total} project{data.total === 1 ? '' : 's'}</p>
                 {data.items.length === 0 ? (
-                  <EmptyState title="No projects match these filters.">
-                    <p className="meta">Try removing a skill or school, or post your own project.</p>
-                  </EmptyState>
+                  filtered ? (
+                    <EmptyState title="No projects match these filters.">
+                      <p className="meta">Try removing a skill or school, or post your own project.</p>
+                    </EmptyState>
+                  ) : (
+                    <EmptyState title="No projects yet.">
+                      <p className="meta">Be the first to post one and find your teammates here.</p>
+                    </EmptyState>
+                  )
                 ) : (
                   <div className="stack">
                     {data.items.map((p) => <ProjectCard key={p.id} project={p} onInterest={(proj) => gate('express interest', () => setTarget(proj))} />)}

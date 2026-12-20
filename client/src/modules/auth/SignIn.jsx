@@ -35,6 +35,8 @@ export default function SignIn() {
 
   return (
     <AuthShell>
+      {/* The segmented control already shows which form this is, so the heading is for screen readers. */}
+      <h1 className="sr-only">Sign in</h1>
       <div style={{ marginBottom: 28 }}>
         <Segmented
           label="Account"

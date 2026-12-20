@@ -21,6 +21,10 @@ export const listItemsSchema = z.object({
   maxPrice: z.coerce.number().min(0).optional(),
   sort: z.enum(['price_asc', 'price_desc', 'name']).optional().default('price_asc'),
   includeUnavailable: z.enum(['true', 'false']).optional(),
+}).superRefine((v, ctx) => {
+  if (v.minPrice !== undefined && v.maxPrice !== undefined && v.minPrice > v.maxPrice) {
+    ctx.addIssue({ code: 'custom', path: ['maxPrice'], message: 'The maximum price cannot be below the minimum' });
+  }
 });
 
 // A market-rate dish never keeps a price, so one sent alongside the flag is dropped.

@@ -80,10 +80,11 @@ export function Segmented({ options, value, onChange, label }) {
   );
 }
 
-export function EmptyState({ title, children }) {
+// A full-page empty state (like the 404) passes titleAs="h1" so the page still has a heading.
+export function EmptyState({ title, titleAs: Title = 'p', children }) {
   return (
     <div className="empty">
-      {title && <p className="empty-title">{title}</p>}
+      {title && <Title className="empty-title">{title}</Title>}
       {children}
     </div>
   );

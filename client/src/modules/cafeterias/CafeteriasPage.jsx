@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { api } from '../../lib/api.js';
 import { CAFETERIAS, FOOD_CATEGORIES } from '../../lib/constants.js';
 import { formatDate } from '../../lib/format.js';
+import Pagination from '../../components/Pagination.jsx';
 import { EmptyState, ErrorState, Input, PageHead, Segmented, Select, Spinner, Toolbar } from '../../components/ui.jsx';
 import { useApi } from '../requests/useApi.js';
 import MenuTable from './MenuTable.jsx';
@@ -10,10 +11,15 @@ import './cafeterias.css';
 
 const PRICE_RANGES = [
   { value: '', label: 'Any price' },
-  { value: '0-150', label: 'Under Rs 150' },
+  // The API treats both ends as inclusive and prices are whole rupees, so the buckets don't overlap.
+  { value: '0-149', label: 'Under Rs 150' },
   { value: '150-300', label: 'Rs 150 to 300' },
-  { value: '300-100000', label: 'Rs 300 and above' },
+  { value: '301-100000', label: 'Above Rs 300' },
 ];
+
+// The menus are small enough to fetch in one go, so paging happens here: it keeps the "All"
+// view from rendering every dish at once (about 330 rows, very long on a phone).
+const PAGE_SIZE = 30;
 
 const SORTS = [
   { value: 'price_asc', label: 'Price, low to high' },
@@ -28,6 +34,7 @@ export default function CafeteriasPage() {
   const price = params.get('price') || '';
   const category = params.get('cat') || '';
   const sort = params.get('sort') || 'price_asc';
+  const page = Number(params.get('page')) || 1;
 
   // Local search text, pushed into the URL after a 250ms pause.
   const [search, setSearch] = useState(q);
@@ -42,7 +49,8 @@ export default function CafeteriasPage() {
 
   const update = (changes) => {
     const next = new URLSearchParams(params);
-    Object.entries(changes).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
+    // Any filter change goes back to page 1.
+    Object.entries({ page: '', ...changes }).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     setParams(next, { replace: true });
   };
 
@@ -51,6 +59,9 @@ export default function CafeteriasPage() {
     () => api.get('/cafeterias/items', { cafeteria: caf, q, category, minPrice, maxPrice, sort }),
     [caf, q, category, price, sort],
   );
+  const pages = items.data ? Math.max(Math.ceil(items.data.length / PAGE_SIZE), 1) : 1;
+  const current = Math.min(page, pages);
+  const pageItems = items.data ? items.data.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE) : [];
   const summary = useApi(() => api.get('/cafeterias/summary'), []);
 
   // A cafeteria with no dishes has no lastUpdated, so drop the blanks before taking
@@ -102,8 +113,9 @@ export default function CafeteriasPage() {
             </p>
             {/* The previous results stay while the next ones load, dimmed so they are not read as the new filter's. */}
             <div className={items.loading ? 'stale' : undefined} aria-busy={items.loading}>
-              <MenuTable items={items.data} />
+              <MenuTable items={pageItems} all={items.data} />
             </div>
+            <Pagination page={current} pages={pages} onChange={(p) => { update({ page: String(p) }); window.scrollTo(0, 0); }} />
             {lastUpdated && (
               <p className="meta prices-updated">Prices last updated <span className="mono">{formatDate(lastUpdated)}</span></p>
             )}
