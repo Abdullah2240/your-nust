@@ -65,7 +65,16 @@ export function createApp({ extraRoutes, service = env.service } = {}) {
   // Production: serve the built React app with an SPA fallback. With three services, core does this.
   const dist = path.resolve(env.serverRoot, '../client/dist');
   if (env.isProd && (!service || service === 'core') && fs.existsSync(dist)) {
-    app.use(express.static(dist));
+    // Files in /assets have a content hash in their name, so a browser can keep them for a year.
+    // index.html is not cached, so a new release is picked up on the next visit.
+    app.use(
+      express.static(dist, {
+        setHeaders(res, filePath) {
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+          else res.set('Cache-Control', 'no-cache');
+        },
+      }),
+    );
     app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
