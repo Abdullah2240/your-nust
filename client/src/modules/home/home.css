@@ -34,3 +34,9 @@
     gap: 32px;
   }
 }
+
+/* Reserve the noticeboard's loaded height (three notes) so the page below does not jump
+   when the Lost & Found list arrives. */
+.hero .board {
+  min-height: 388px;
+}

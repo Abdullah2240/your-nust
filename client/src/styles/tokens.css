@@ -1,4 +1,8 @@
 /* Design tokens: colours, radii, fonts. Light is default; dark via <html data-theme="dark">. */
+/* Web fonts load after first paint (display=swap). Georgia's own bold is much wider than Fraunces 600,
+   so the hero title wrapped to three lines and then jumped back to two (layout shift). This fallback
+   takes Georgia's regular face, which the browser emboldens to a width close to Fraunces. */
+@font-face{font-family:'Fraunces Fallback';src:local('Georgia')}
 :root{
   --ground:#F2E8DA; --surface:#FAF5EC; --band:#E9DBC8; --placeholder:#D6C7B4;
   --hair:#D6C7B4; --border:#92795F;
@@ -9,7 +13,7 @@
   --nav-bg:#3B2418; --nav-ink:#F2E8DA; --nav-muted:#D6C7B4;
   --ok:#2E6F40; --warn:#8A5A0E; --bad:#9B2C2C; --done-dot:#92795F;
   --r-chip:5px; --r-btn:7px; --r-card:10px;
-  --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --serif:'Fraunces','Fraunces Fallback',Georgia,serif; --sans:'Inter',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
 }
 :root[data-theme="dark"]{
   --ground:#17100B; --surface:#221811; --band:#1D150F; --placeholder:#33251B;
