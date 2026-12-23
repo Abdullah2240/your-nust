@@ -38,7 +38,7 @@ export default function Profile() {
 
   return (
     <>
-      <PageHead title="Profile and skills" subtitle="Your name, school and skills are visible to other members. Your email and phone are not." />
+      <PageHead low title="Profile and skills" subtitle="Your name, school and skills are visible to other members. Your email and phone are not." />
       <div className="wrap body">
         <Card as="form" className="form-card" onSubmit={save} noValidate>
           {error && !Object.keys(f).length && <p className="form-error" role="alert">{error.message}</p>}

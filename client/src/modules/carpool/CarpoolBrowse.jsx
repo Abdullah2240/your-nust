@@ -31,7 +31,7 @@ export default function CarpoolBrowse() {
 
   return (
     <>
-      <PageHead
+      <PageHead place="road" toolbar
         title="Carpool"
         subtitle="Rides to and from H-12, shared between verified members."
         actions={

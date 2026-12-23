@@ -1,13 +1,14 @@
-import { Link } from 'react-router';
-import CampusRotunda from './CampusRotunda.jsx';
+import { Link, useLocation } from 'react-router';
 
+// On Home the footer is a sheet over the campus at night, so the view never stops at an edge.
 export default function Footer() {
+  const { pathname } = useLocation();
   return (
-    <footer>
+    <footer className={pathname === '/' ? 'over-campus' : undefined}>
       <div className="wrap">
         <div>
           <div className="logo">Your <b style={{ color: '#8EC5FF' }}>NUST</b></div>
-          <p>A community noticeboard for the H-12 campus. Built by students of BESE-15A for CS344 Web Engineering.</p>
+          <p>A community noticeboard for the H-12 campus. Built by students of BESE-15A for CS344 Web Engineering. Not an official NUST website.</p>
         </div>
         <div>
           <h2>Modules</h2>
@@ -23,7 +24,6 @@ export default function Footer() {
           <Link to="/safety#reporting">Report a post</Link>
         </div>
       </div>
-      <CampusRotunda />
       <div className="legal">
         <div className="wrap">
           <span>© {new Date().getFullYear()} Your NUST</span>

@@ -1,45 +1,86 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../lib/api.js';
-import { formatDate, formatRelative, formatRs, formatTime } from '../../lib/format.js';
+import { formatRelative, formatRs } from '../../lib/format.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { enter } from '../../components/campus/campus.js';
+import '../../components/campus/campus.css';
+import Signs from '../../components/campus/Signs.jsx';
 import Icon from '../../components/Icon.jsx';
-import { Button, EmptyState, Input, Spinner } from '../../components/ui.jsx';
+import { Button, Input, Spinner } from '../../components/ui.jsx';
 import { useApi } from '../requests/useApi.js';
 import './home.css';
 
-// Every section loads on its own, so one failing API never takes the page down.
-function Section({ query, empty, children }) {
+const STILLS = { '--day': 'url(/campus/home-day.webp)', '--night': 'url(/campus/home-night.webp)', '--day-s': 'url(/campus/home-day-s.webp)', '--night-s': 'url(/campus/home-night-s.webp)' };
+
+// Every card loads on its own, so one failing API never takes the page down.
+function Rows({ query, empty, row }) {
   if (query.loading && !query.data) return <Spinner />;
-  if (query.error) return <p className="muted home-section-error" role="status">Couldn&apos;t load this right now.</p>;
+  if (query.error) return <p role="status">Couldn&apos;t load this right now.</p>;
   if (!query.data) return null;
   const items = Array.isArray(query.data) ? query.data : query.data.items;
-  if (!items?.length) return <p className="muted">{empty}</p>;
-  return children(items, query.data);
+  if (!items?.length) return <p>{empty}</p>;
+  return <div className="home-rows">{items.map(row)}</div>;
+}
+const Row = ({ to, title, note, value }) => (
+  <Link to={to}><span><b>{title}</b>{note}</span><strong className="mono">{value}</strong></Link>
+);
+
+function Stop({ title, text, to, cta, children }) {
+  return (
+    <section>
+      <div className="home-card">
+        <h2>{title}</h2>
+        <p>{text}</p>
+        {children}
+        <Button as={Link} to={to} variant="primary">{cta}</Button>
+      </div>
+    </section>
+  );
 }
 
-// Times go in .mono (contract 5.4).
-function rideWhen(ride) {
-  if (ride.frequency === 'recurring') {
-    return <>{ride.days.join(', ')} · <span className="mono">{formatTime(ride.time)}</span></>;
-  }
-  if (!ride.departAt) return 'Time to be agreed';
-  return <>{formatDate(ride.departAt)} · <span className="mono">{formatTime(ride.departAt)}</span></>;
-}
-
+// Scrolling flies the camera around the campus, and each stop is one part of the site with its newest
+// posts. The buildings can be clicked too. Light mode is day all the way down, dark mode is night.
 export default function HomePage() {
+  const root = useRef(null);
+  const stage = useRef(null);
   const navigate = useNavigate();
-  const { isVerified, isSignedIn } = useAuth();
+  const { isSignedIn, isVerified } = useAuth();
   const [search, setSearch] = useState('');
 
   const summary = useApi(() => api.get('/cafeterias/summary'), []);
   const lost = useApi(() => api.get('/lost-found', { status: 'Open', limit: 3 }), []);
   const projects = useApi(() => api.get('/projects', { status: 'Open', limit: 3 }), []);
-  // Carpool is for verified members only, so guests never trigger the call. Only rides with
-  // seats left; the server also hides rides that already left.
+  // Carpool is for verified members only, so guests never trigger the call.
   const rides = useApi(() => (isVerified ? api.get('/carpool', { status: 'Active', limit: 3 }) : Promise.resolve(null)), [isVerified]);
 
-  const dishCount = summary.data?.reduce((total, row) => total + row.itemCount, 0);
+  const view = useRef(null);
+  const signs = useRef(null);
+  const notes = {
+    cafe: summary.data?.length ? `${summary.data.reduce((n, m) => n + m.itemCount, 0)} dishes` : undefined,
+    school: projects.data?.total ? `${projects.data.total} projects open` : undefined,
+    court: lost.data?.total ? `${lost.data.total} listings open` : undefined,
+  };
+  // Each card rises into place the first time it is scrolled to.
+  useEffect(() => {
+    const seen = new IntersectionObserver((all) => all.forEach((e) => { if (e.isIntersecting) { e.target.dataset.in = ''; seen.unobserve(e.target); } }), { threshold: 0.2 });
+    root.current.querySelectorAll('.home-card').forEach((card) => seen.observe(card));
+    return () => seen.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const tour = () => {
+      const r = root.current.getBoundingClientRect();
+      const footer = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--footer'));
+      return Math.min(1, Math.max(0, (64 - r.top) / (r.height - footer - innerHeight + 64)));
+    };
+    view.current = enter(stage.current, { tour, signs: () => signs.current() });
+    return () => view.current.leave();
+  }, []);
+  useEffect(() => {
+    const move = () => view.current.move();
+    addEventListener('scroll', move, { passive: true });
+    return () => removeEventListener('scroll', move);
+  }, []);
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -48,140 +89,51 @@ export default function HomePage() {
   };
 
   return (
-    <>
-      <div className="hero">
-        <div className="wrap">
-          <div>
-            <p className="eyebrow">For the NUST community</p>
+    <div className="home" ref={root}>
+      <div className="home-stage">
+        <div className="campus" ref={stage} style={STILLS} aria-hidden="true" />
+        <Signs ref={signs} notes={notes} lost={lost.data?.items} aria-label="Places on campus" />
+      </div>
+      <div className="home-stops">
+        <section>
+          <div className="home-card home-first">
             <h1>The campus noticeboard, <em>finally in one place.</em></h1>
-            <p>
-              Cafeteria prices, lost items, project teammates and rides around H-12,
-              posted by verified NUST members.
-            </p>
-            <form className="search" onSubmit={submitSearch}>
-              <Input
-                aria-label="Search a dish"
-                placeholder="Search a dish, e.g. biryani"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+            <p>Menus, lost things, teammates and rides at NUST. Scroll to fly around H&#8209;12, or pick a building to go in.</p>
+            <form className="search" role="search" onSubmit={submitSearch}>
+              <Input type="search" aria-label="Search a dish" placeholder="Search a dish" value={search} onChange={(e) => setSearch(e.target.value)} />
               <Button variant="primary" type="submit"><Icon name="search" />Search</Button>
             </form>
           </div>
-          <div className="board">
-            <div className="board-head">
-              <h2>Lost &amp; Found</h2>
-              <span className="eyebrow">Latest</span>
-            </div>
-            <Section query={lost} empty="Nothing is open right now.">
-              {(items) => items.map((item) => (
-                <Link key={item.id} className="note" to={`/lost-found/${item.id}`}>
-                  <span>
-                    <span className="chip home-note-chip">{item.type}</span>
-                    <span className="note-t">{item.itemName}</span>
-                    <span className="meta">{item.location}</span>
-                  </span>
-                  <span className="mono">{formatRelative(item.date)}</span>
-                </Link>
-              ))}
-            </Section>
-          </div>
-        </div>
+        </section>
+        <Stop title="Lunch, before you walk there." text="The cheapest meal at each cafeteria." to="/cafeterias" cta="See all menus">
+          <Rows query={summary} empty="No menus have been added yet." row={(m) => (
+            <Row key={m.cafeteria} to={`/cafeterias?caf=${m.cafeteria}`} title={m.cafeteria} note={m.cheapest?.name ?? 'No meals listed'} value={m.cheapest ? formatRs(m.cheapest.price) : ''} />
+          )} />
+        </Stop>
+        <Stop title="Lost it around the basketball court?" text="Your number stays hidden until you say yes." to="/lost-found" cta="See lost and found">
+          <Rows query={lost} empty="Nothing is open right now." row={(x) => (
+            <Row key={x.id} to={`/lost-found/${x.id}`} title={x.itemName} note={`${x.type}, ${x.location}`} value={formatRelative(x.date)} />
+          )} />
+        </Stop>
+        <Stop title="Find the missing teammate." text="Search by skill, across every school." to="/projects" cta="See open projects">
+          <Rows query={projects} empty="No projects are looking for members yet." row={(x) => (
+            <Row key={x.id} to={`/projects/${x.id}`} title={x.title} note={x.skills.slice(0, 3).join(', ')} value={`${x.currentMembers}/${x.teamSize}`} />
+          )} />
+        </Stop>
+        <Stop
+          title="Leave H&#8209;12 together."
+          text={isVerified ? 'Rides with seats left.' : 'Rides are only shown to verified NUST members.'}
+          to={isVerified ? '/carpool' : isSignedIn ? '/me/profile' : '/signin?next=/carpool'}
+          cta={isVerified ? 'See all rides' : isSignedIn ? 'Verify your email' : 'Sign in to see rides'}
+        >
+          {isVerified && <Rows query={rides} empty="No rides are active right now." row={(x) => (
+            <Row key={x.id} to={`/carpool/${x.id}`} title={`${x.origin} to ${x.destination}`} note={x.frequency === 'recurring' ? 'Recurring' : 'One-time'} value={`${x.seats} ${x.seats === 1 ? 'seat' : 'seats'}`} />
+          )} />}
+        </Stop>
+        {isSignedIn
+          ? <Stop title="Something to share?" text="Your posts and the requests on them are kept together." to="/me/posts" cta="See my posts" />
+          : <Stop title="There&#39;s room for your note." text="Join with your NUST email to post, claim and ride." to="/signup" cta="Create an account" />}
       </div>
-
-      <div className="wrap body">
-        <div className="modules">
-          <Link className="module" to="/cafeterias">
-            <Icon name="food" />
-            <h2>Cafeterias</h2>
-            <span className="meta">Menus and prices for C1 to C3</span>
-            <span className="mono">{dishCount === undefined ? '—' : `${dishCount} dishes across C1–C3`}</span>
-          </Link>
-          <Link className="module" to="/lost-found">
-            <Icon name="lost" />
-            <h2>Lost &amp; Found</h2>
-            <span className="meta">Report or find a lost item</span>
-            <span className="mono">{lost.data ? `${lost.data.total} open listings` : '—'}</span>
-          </Link>
-          <Link className="module" to="/projects">
-            <Icon name="users" />
-            <h2>Projects</h2>
-            <span className="meta">Find teammates by skill</span>
-            <span className="mono">{projects.data ? `${projects.data.total} open projects` : '—'}</span>
-          </Link>
-          <Link className="module" to="/carpool">
-            <Icon name="car" />
-            <h2>Carpool</h2>
-            <span className="meta">Share rides with members</span>
-            <span className="mono">{isVerified ? (rides.data ? `${rides.data.total} rides to join` : '—') : 'Members only'}</span>
-          </Link>
-        </div>
-
-        <div className="section">
-          <div className="sec-head">
-            <h2>Cheapest meal at each cafeteria</h2>
-            <Link className="textlink" to="/cafeterias">Compare all menus<Icon name="arrow" /></Link>
-          </div>
-          <Section query={summary} empty="No menus have been added yet.">
-            {(rows) => (
-              <div className="compare">
-                {rows.map((row) => (
-                  <div key={row.cafeteria}>
-                    <div className="caf">{row.cafeteria}</div>
-                    <div className="meta">{row.cheapest ? row.cheapest.name : 'No meals listed'}</div>
-                    <span className="mono">{row.cheapest ? formatRs(row.cheapest.price) : '—'}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Section>
-        </div>
-
-        <div className="section home-two-col">
-          <div>
-            <div className="sec-head">
-              <h2>Open projects</h2>
-              <Link className="textlink" to="/projects">All projects<Icon name="arrow" /></Link>
-            </div>
-            <Section query={projects} empty="No projects are looking for members yet.">
-              {(items) => items.map((project) => (
-                <Link key={project.id} className="note" to={`/projects/${project.id}`}>
-                  <span>
-                    <span className="note-t">{project.title}</span>
-                    <span className="meta">{project.department} · needs {project.skills.slice(0, 3).join(', ')}</span>
-                  </span>
-                  <span className="mono">{project.currentMembers}/{project.teamSize}</span>
-                </Link>
-              ))}
-            </Section>
-          </div>
-          <div>
-            <div className="sec-head">
-              <h2>Active rides</h2>
-              {isVerified && <Link className="textlink" to="/carpool">All rides<Icon name="arrow" /></Link>}
-            </div>
-            {isVerified ? (
-              <Section query={rides} empty="No rides are active right now.">
-                {(items) => items.map((ride) => (
-                  <Link key={ride.id} className="note" to={`/carpool/${ride.id}`}>
-                    <span>
-                      <span className="note-t">{ride.origin} → {ride.destination}</span>
-                      <span className="meta">{rideWhen(ride)}</span>
-                    </span>
-                    <span className="mono">{ride.seats} {ride.seats === 1 ? 'seat' : 'seats'}</span>
-                  </Link>
-                ))}
-              </Section>
-            ) : (
-              <EmptyState title="Rides are visible to verified members.">
-                <Button as={Link} to={isSignedIn ? '/me/profile' : '/signin?next=/carpool'} variant="secondary">
-                  {isSignedIn ? 'Verify your email' : 'Sign in'}
-                </Button>
-              </EmptyState>
-            )}
-          </div>
-        </div>
-      </div>
-    </>
+    </div>
   );
 }

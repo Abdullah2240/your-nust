@@ -4,14 +4,14 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { Button, EmptyState, Spinner } from './ui.jsx';
 
 export default function RequireAuth({ verified, admin, children }) {
-  const { loading, isSignedIn, isVerified, isAdmin } = useAuth();
+  const { loading, isSignedIn, isVerified, isReviewer } = useAuth();
   const location = useLocation();
 
   if (loading) return <div className="wrap body"><Spinner /></div>;
   if (!isSignedIn) {
     return <Navigate to={`/signin?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
-  if (admin && !isAdmin) {
+  if (admin && !isReviewer) {
     return (
       <div className="wrap body">
         <EmptyState title="This page is for administrators only.">

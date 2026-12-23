@@ -3,7 +3,8 @@ import { api } from '../lib/api.js';
 
 const AuthContext = createContext(null);
 
-// Wrap the app once. useAuth() -> { user, loading, isSignedIn, isVerified, isAdmin, signIn, signOut, refresh, setUser }
+// Wrap the app once. useAuth() -> { user, loading, isSignedIn, isVerified, isAdmin, isReviewer, signIn, signOut, refresh, setUser }
+// isReviewer: may approve projects and handle reports. Admins can too.
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
       isSignedIn: !!user,
       isVerified: !!user && (user.isVerified || user.role === 'admin'),
       isAdmin: user?.role === 'admin',
+      isReviewer: user?.role === 'admin' || user?.role === 'reviewer',
       signIn,
       signOut,
       refresh,

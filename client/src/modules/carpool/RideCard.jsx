@@ -9,10 +9,12 @@ export default function RideCard({ ride, onRequest }) {
   const { user } = useAuth();
   const mine = user && ride.owner?.id === user.id;
   return (
-    <Card as="article" className="pcard ride">
+    <Card as="article" className="pcard ride ride-card">
       <div className="row between">
         <Link className="route" to={`/carpool/${ride.id}`}>
-          {ride.origin}<Icon name="arrow" />{ride.destination}
+          <span>{ride.origin}</span>
+          <span className="road" aria-label="to"><Icon name="car" /></span>
+          <span>{ride.destination}</span>
         </Link>
         <StatusDot status={ride.status} />
       </div>

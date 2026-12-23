@@ -70,14 +70,14 @@ export default function ProjectForm() {
 
   return (
     <>
-      <PageHead title={editing ? 'Edit project' : 'Post a project'} subtitle="An admin checks every new project before it appears." />
+      <PageHead place="school" low title={editing ? 'Edit project' : 'Post a project'} subtitle="An admin checks every new project before it appears." />
       <div className="wrap body">
         <Card className="form-card">
           <form onSubmit={submit} noValidate>
             {formError && <p className="form-error" role="alert">{formError}</p>}
             {locked && <p className="muted" style={{ marginBottom: 18 }}>This project is live, so you can only change its status and team size.</p>}
             <Field label="Title" error={errors.title}>
-              {(fid) => <Input id={fid} value={form.title} onChange={set('title')} maxLength={100} disabled={locked} invalid={!!errors.title} placeholder="For example: Campus delivery app" />}
+              {(fid) => <Input id={fid} voice value={form.title} onChange={set('title')} maxLength={100} disabled={locked} invalid={!!errors.title} placeholder="For example: Campus delivery app" />}
             </Field>
             <Field label="Description" error={errors.description} hint="What are you building and what help do you need?">
               {(fid) => <Textarea id={fid} rows={5} value={form.description} onChange={set('description')} maxLength={2000} disabled={locked} invalid={!!errors.description} />}

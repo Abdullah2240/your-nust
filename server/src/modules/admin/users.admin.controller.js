@@ -10,7 +10,7 @@ export const listUsersSchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
   limit: z.coerce.number().int().min(1).optional(),
 });
-export const roleSchema = z.object({ role: z.enum(ROLES, { message: 'Role must be member or admin' }) });
+export const roleSchema = z.object({ role: z.enum(ROLES, { message: 'Role must be member, reviewer or admin' }) });
 
 // Admin-only view of a user: email is allowed here.
 const toAdminUser = (u) => ({

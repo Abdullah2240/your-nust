@@ -26,6 +26,8 @@ const PATHS = {
   'upload': <><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></>,
   'bell': <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></>,
   'x': <><path d="M18 6 6 18M6 6l12 12"/></>,
+  'stop': <rect x="6" y="6" width="12" height="12" rx="2"/>,
+  'mic': <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></>,
   'user': <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
 };
 

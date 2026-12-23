@@ -5,10 +5,12 @@ import { formatDate } from '../../lib/format.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { useAuthGate } from '../../auth/useAuthGate.js';
 import { useToast } from '../../components/Toast.jsx';
+import { PlacePage } from '../../components/campus/Campus.jsx';
 import Icon from '../../components/Icon.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
 import { Button, Chip, EmptyState, ErrorState, Spinner, StatusDot } from '../../components/ui.jsx';
 import RequestDialog from '../requests/RequestDialog.jsx';
+import Seats from './Seats.jsx';
 import { useApi } from '../requests/useApi.js';
 import '../requests/requests.css';
 import './projects.css';
@@ -40,24 +42,23 @@ function ProjectDetailView({ id }) {
     }
   };
 
-  if (loading && !p) return <div className="wrap body"><Spinner /></div>;
+  if (loading && !p) return <PlacePage place="school"><Spinner /></PlacePage>;
   if (error?.status === 404) {
     return (
-      <div className="wrap body">
+      <PlacePage place="school">
         <EmptyState title="This project is not available.">
           <p className="meta">It may have been removed or is still waiting for approval.</p>
           <Button as={Link} to="/projects" variant="tertiary">Back to projects</Button>
         </EmptyState>
-      </div>
+      </PlacePage>
     );
   }
-  if (error) return <div className="wrap body"><ErrorState error={error} onRetry={reload} /></div>;
+  if (error) return <PlacePage place="school"><ErrorState error={error} onRetry={reload} /></PlacePage>;
 
   const mine = user && p.owner?.id === user.id;
-  const pct = Math.min(100, Math.round((p.currentMembers / p.teamSize) * 100));
 
   return (
-    <div className="wrap body">
+    <PlacePage place="school">
       <Link to="/projects" className="textlink"><Icon name="back" /> All projects</Link>
 
       {p.approval === 'pending' && (
@@ -90,7 +91,7 @@ function ProjectDetailView({ id }) {
           <dt>Team</dt>
           <dd>
             <span className="mono">{p.currentMembers}/{p.teamSize}</span> people
-            <div className="team-bar" role="img" aria-label={`${pct}% of the team is filled`}><span style={{ width: `${pct}%` }} /></div>
+            <Seats taken={p.currentMembers} total={p.teamSize} />
           </dd>
           <dt>Posted</dt>
           <dd>{formatDate(p.createdAt)}</dd>
@@ -133,6 +134,6 @@ function ProjectDetailView({ id }) {
         intro="The owner sees your name, school and skills. Your contact details are shared only if they accept."
         placeholder="What would you work on?"
       />
-    </div>
+    </PlacePage>
   );
 }

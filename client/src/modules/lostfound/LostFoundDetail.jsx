@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
 import { useAuthGate } from '../../auth/useAuthGate.js';
+import { PlacePage } from '../../components/campus/Campus.jsx';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
@@ -88,27 +89,27 @@ function LostFoundDetail({ id }) {
   );
 
   if (loading && !item) {
-    return <div className="wrap body">{backLink}<Spinner label="Loading the listing" /></div>;
+    return <PlacePage place="court">{backLink}<Spinner label="Loading the listing" /></PlacePage>;
   }
   if (error) {
     return (
-      <div className="wrap body">
+      <PlacePage place="court">
         {backLink}
         {error.status === 404
           ? <EmptyState title="This listing was removed or doesn't exist.">Try the Lost &amp; Found list for something similar.</EmptyState>
           : <ErrorState error={error} onRetry={reload} />}
-      </div>
+      </PlacePage>
     );
   }
 
   return (
-    <div className="wrap body">
+    <PlacePage place="court">
       {backLink}
       <div className="detail">
         <div className="thumb">
           {item.imageUrl
             ? <img src={item.imageUrl} alt={item.itemName} />
-            : <Icon name={CATEGORY_ICON[item.category] || 'lost'} />}
+            : <span className={`map-pin ${item.type === 'Found' ? 'found' : ''}`}><Icon name={CATEGORY_ICON[item.category] || 'lost'} /></span>}
         </div>
         <div>
           {item.isRemoved && (
@@ -218,6 +219,6 @@ function LostFoundDetail({ id }) {
           </div>
         </form>
       </Modal>
-    </div>
+    </PlacePage>
   );
 }

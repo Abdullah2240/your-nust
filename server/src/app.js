@@ -36,8 +36,8 @@ export function createApp({ extraRoutes, service = env.service } = {}) {
             directives: {
               'default-src': ["'self'"],
               'img-src': ["'self'", 'data:', 'blob:', ...(env.assetBaseUrl ? [new URL(env.assetBaseUrl).origin] : [])],
-              'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-              'font-src': ["'self'", 'https://fonts.gstatic.com'],
+              'style-src': ["'self'", "'unsafe-inline'"],
+              'font-src': ["'self'"],
               'script-src': ["'self'", "'unsafe-inline'"],
             },
           }

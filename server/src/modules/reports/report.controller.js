@@ -1,5 +1,6 @@
 import { HttpError, ok } from '../../lib/http.js';
 import { getTarget } from '../../lib/targets.js';
+import { notifyAdmins } from '../notifications/notify.js';
 import { Report } from './report.model.js';
 
 // POST /api/reports (verified members). Resolved posts can still be reported (FR-11).
@@ -17,5 +18,11 @@ export async function createReport(req, res) {
   if (duplicate) throw new HttpError(409, 'CONFLICT', "You've already reported this post. An admin will review it.");
 
   const report = await Report.create({ reporter: req.user._id, targetType, targetId: target._id, reason, details });
+  await notifyAdmins({
+    type: 'admin_queue',
+    title: 'A post was reported',
+    body: `"${target.displayTitle ?? 'A post'}" was reported as ${reason}.`,
+    link: '/admin/reports',
+  });
   ok(res, report, 201);
 }

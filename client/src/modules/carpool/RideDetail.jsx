@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { api } from '../../lib/api.js';
 import { useToast } from '../../components/Toast.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import { PlacePage } from '../../components/campus/Campus.jsx';
 import Icon from '../../components/Icon.jsx';
 import ReportButton from '../../components/ReportButton.jsx';
 import { Button, Chip, EmptyState, ErrorState, Field, Input, Select, Spinner, StatusDot } from '../../components/ui.jsx';
@@ -48,22 +49,22 @@ function RideDetailView({ id }) {
     }
   };
 
-  if (loading && !r) return <div className="wrap body"><Spinner /></div>;
+  if (loading && !r) return <PlacePage place="road"><Spinner /></PlacePage>;
   if (error?.status === 404) {
     return (
-      <div className="wrap body">
+      <PlacePage place="road">
         <EmptyState title="This ride is not available.">
           <Button as={Link} to="/carpool" variant="tertiary">Back to carpool</Button>
         </EmptyState>
-      </div>
+      </PlacePage>
     );
   }
-  if (error) return <div className="wrap body"><ErrorState error={error} onRetry={reload} /></div>;
+  if (error) return <PlacePage place="road"><ErrorState error={error} onRetry={reload} /></PlacePage>;
 
   const mine = user && r.owner?.id === user.id;
 
   return (
-    <div className="wrap body">
+    <PlacePage place="road">
       <Link to="/carpool" className="textlink"><Icon name="back" /> All rides</Link>
       <div style={{ marginTop: 20 }}><SafetyNotice /></div>
 
@@ -75,7 +76,7 @@ function RideDetailView({ id }) {
 
       <div className="stack ride" style={{ maxWidth: 720 }}>
         <div className="row between">
-          <h1 className="route">{r.origin}<Icon name="arrow" />{r.destination}</h1>
+          <h1 className="route"><span>{r.origin}</span><span className="road" aria-label="to"><Icon name="car" /></span><span>{r.destination}</span></h1>
           <StatusDot status={r.status} />
         </div>
         <Chip>{r.kind === 'offer' ? 'Ride offered' : 'Ride needed'}</Chip>
@@ -123,6 +124,6 @@ function RideDetailView({ id }) {
         </div>
       </div>
       {open && <RideRequestDialog ride={r} onClose={() => setOpen(false)} onSent={reload} />}
-    </div>
+    </PlacePage>
   );
 }

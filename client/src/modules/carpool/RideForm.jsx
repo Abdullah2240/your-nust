@@ -88,7 +88,7 @@ export default function RideForm() {
 
   return (
     <>
-      <PageHead title={editing ? 'Update ride' : form.kind === 'offer' ? 'Offer a ride' : 'Ask for a ride'} subtitle="Only verified NUST members can see rides." />
+      <PageHead place="road" low title={editing ? 'Update ride' : form.kind === 'offer' ? 'Offer a ride' : 'Ask for a ride'} subtitle="Only verified NUST members can see rides." />
       <div className="wrap body">
         <SafetyNotice />
         <Card className="form-card">
@@ -106,10 +106,10 @@ export default function RideForm() {
                 <datalist id="place-suggestions">{PLACES.map((x) => <option key={x} value={x} />)}</datalist>
                 <div className="grid2">
                   <Field label="From" error={errors.origin}>
-                    {(fid) => <Input id={fid} list="place-suggestions" value={form.origin} onChange={set('origin')} maxLength={60} invalid={!!errors.origin} placeholder="For example: G-11" />}
+                    {(fid) => <Input id={fid} list="place-suggestions" voice value={form.origin} onChange={set('origin')} maxLength={60} invalid={!!errors.origin} placeholder="For example: G-11" />}
                   </Field>
                   <Field label="To" error={errors.destination}>
-                    {(fid) => <Input id={fid} list="place-suggestions" value={form.destination} onChange={set('destination')} maxLength={60} invalid={!!errors.destination} placeholder="For example: H-12, Gate 1" />}
+                    {(fid) => <Input id={fid} list="place-suggestions" voice value={form.destination} onChange={set('destination')} maxLength={60} invalid={!!errors.destination} placeholder="For example: H-12, Gate 1" />}
                   </Field>
                 </div>
                 {form.frequency === 'one-time' ? (

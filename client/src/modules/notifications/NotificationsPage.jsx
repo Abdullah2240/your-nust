@@ -37,7 +37,7 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <PageHead
+      <PageHead low
         title="Notifications"
         subtitle="Requests, decisions and updates about your posts."
         actions={<Button variant="secondary" onClick={readAll}>Mark all as read</Button>}

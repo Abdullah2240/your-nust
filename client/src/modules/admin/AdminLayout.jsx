@@ -1,17 +1,20 @@
 import { cloneElement } from 'react';
-import { NavLink, Route, Routes } from 'react-router';
+import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { useAuth } from '../../auth/AuthContext.jsx';
 import { PageHead, EmptyState } from '../../components/ui.jsx';
 import { adminTabs } from './adminTabs.jsx';
 
 export default function AdminLayout() {
-  const availablePaths = adminTabs.map((t) => t.path).filter(Boolean);
+  const { isAdmin } = useAuth();
+  const tabs = isAdmin ? adminTabs : adminTabs.filter((t) => t.reviewer);
+  const availablePaths = tabs.map((t) => t.path).filter(Boolean);
   return (
     <>
-      <PageHead title="Admin panel" subtitle="Manage menus, approvals, reports and users." />
+      <PageHead place="above" low title="Admin panel" subtitle={isAdmin ? 'Manage menus, approvals, reports and users.' : 'Approve new projects and handle reported posts.'} />
       <div className="wrap body">
         <div className="admin-split">
           <nav className="admin-nav" aria-label="Admin sections">
-            {adminTabs.map((t) => (
+            {tabs.map((t) => (
               <NavLink key={t.path} to={t.path ? `/admin/${t.path}` : '/admin'} end={!t.path}>
                 {t.label}
               </NavLink>
@@ -19,7 +22,8 @@ export default function AdminLayout() {
           </nav>
           <div>
             <Routes>
-              {adminTabs.map((t) => (
+              {!isAdmin && <Route index element={<Navigate to="/admin/project-approvals" replace />} />}
+              {tabs.map((t) => (
                 <Route
                   key={t.path}
                   path={t.path || undefined}

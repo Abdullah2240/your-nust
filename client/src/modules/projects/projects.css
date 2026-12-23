@@ -1,6 +1,10 @@
 .label-like{font-size:13px;font-weight:600;margin-bottom:6px}
 .filters .field.no-margin{margin-bottom:0}
 .skillpick .chip.on{background:var(--secondary);color:var(--on-secondary);border-color:var(--secondary)}
+.seats{display:inline-flex;gap:5px;flex-wrap:wrap}
+.seats>span{width:26px;height:26px;border-radius:50%;border:1.5px dashed var(--border);display:grid;place-items:center}
+.seats .taken{border:0;background:var(--link);color:var(--surface)}.seats svg{width:15px;height:15px}
+.kv .seats{margin-top:8px;display:flex}
 .pcard h3{font-size:20px;line-height:26px}
 .rejection{border:1px solid var(--bad);border-left:4px solid var(--bad);border-radius:var(--r-chip);padding:10px 14px;font-size:14px;line-height:22px;background:var(--surface)}
 .owner-box{display:flex;flex-direction:column;gap:6px}

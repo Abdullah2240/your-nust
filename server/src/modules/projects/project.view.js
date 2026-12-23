@@ -1,10 +1,11 @@
 // Turns a Project document into the JSON we send out. Owner is always a public profile (no email or phone).
+import { REVIEWERS } from '../../lib/constants.js';
 import { toPublicProfile } from '../users/user.utils.js';
 
 export function isOwnerOrAdmin(project, user) {
   if (!user) return false;
   const ownerId = String(project.owner?._id ?? project.owner);
-  return ownerId === String(user._id) || user.role === 'admin';
+  return ownerId === String(user._id) || REVIEWERS.includes(user.role);
 }
 
 export function toProjectJSON(project, viewer) {

@@ -61,3 +61,12 @@
   text-underline-offset: 3px;
   text-decoration-color: var(--border);
 }
+
+/* No photo: the same map pins as on the campus. Red is lost, blue is found. */
+.map-pin{display:grid;place-items:center;width:76px;height:76px;border-radius:50% 50% 50% 0;rotate:-45deg;background:#b5472f;color:#fff;translate:0 -8px;transition:translate .25s cubic-bezier(.2,.7,.2,1)}
+.map-pin.found{background:#00558e}.thumb .map-pin svg{rotate:45deg;width:34px;height:34px;stroke-width:1.6}
+.thumb:has(.map-pin){background:radial-gradient(ellipse 46px 11px at 50% calc(50% + 48px),#3b241840 98%,#0000),#b9cb98}
+:root[data-theme="dark"] .thumb:has(.map-pin){background:radial-gradient(ellipse 46px 11px at 50% calc(50% + 48px),#0006 98%,#0000),#35432b}
+.lost-card:hover .map-pin{translate:0 -18px}
+.detail .map-pin{width:120px;height:120px}.detail .thumb .map-pin svg{width:54px;height:54px}
+.detail .thumb:has(.map-pin){background-image:radial-gradient(ellipse 70px 15px at 50% calc(50% + 76px),#3b241840 98%,#0000)}
