@@ -40,11 +40,11 @@ export function requireVerified(req, _res, next) {
   next();
 }
 
-// requireRole('admin'): 401 unless signed in, 403 unless the user has that role.
-export function requireRole(role) {
+// requireRole('admin', ...): 401 unless signed in, 403 unless the user has one of the roles.
+export function requireRole(...roles) {
   return (req, _res, next) => {
     if (!req.user) return next(new HttpError(401, 'UNAUTHENTICATED', 'Please sign in first.'));
-    if (req.user.role !== role) return next(new HttpError(403, 'FORBIDDEN', 'You do not have access to this.'));
+    if (!roles.includes(req.user.role)) return next(new HttpError(403, 'FORBIDDEN', 'You do not have access to this.'));
     next();
   };
 }

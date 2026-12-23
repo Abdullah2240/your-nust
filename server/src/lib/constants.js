@@ -1,5 +1,7 @@
 // Shared enums. Keep in sync with client/src/lib/constants.js and the shared contract (section 4.6).
-export const ROLES = ['member', 'admin'];
+// A reviewer approves projects and handles reports, and has no other admin rights.
+export const ROLES = ['member', 'reviewer', 'admin'];
+export const REVIEWERS = ['reviewer', 'admin'];
 export const SCHOOLS = ['SEECS', 'SMME', 'SCME', 'SCEE', 'SNS', 'S3H', 'NBS', 'SADA', 'ASAB', 'Other'];
 export const CAFETERIAS = ['C1', 'C2', 'C3'];
 export const FOOD_CATEGORIES = ['Breakfast', 'Rice', 'Mains', 'Breads', 'Fast food', 'Snacks', 'Desserts', 'Drinks'];
