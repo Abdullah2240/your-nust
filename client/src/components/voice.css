@@ -1,0 +1,24 @@
+/* Mic inside a field */
+.voice-field{position:relative;display:block;flex:1;min-width:0}
+.voice-field .input,.voice-field textarea{padding-right:44px}
+.toolbar .voice-field{flex:0 1 320px}
+.voice-mic{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--muted);cursor:pointer}
+.voice-field:has(textarea) .voice-mic{top:5px;transform:none}
+.voice-mic:hover{color:var(--ink);background:var(--band)}
+.voice-mic[data-on="true"]{background:var(--bad);color:var(--surface);animation:voice-pulse 1.2s ease-out infinite}
+/* The browser's own clear button would sit under the mic. */
+.voice-field input::-webkit-search-cancel-button{display:none}
+@keyframes voice-pulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--bad) 60%,transparent)}to{box-shadow:0 0 0 14px transparent}}
+
+/* Assistant */
+.voice-orb{display:grid;justify-items:center;gap:10px;margin:16px auto 8px;padding:4px 12px;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.voice-orb-icon{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--secondary);color:var(--on-secondary)}
+.voice-orb[data-on="true"] .voice-orb-icon{background:var(--bad);color:var(--surface);animation:voice-pulse 1.2s ease-out infinite}
+.voice-state{text-align:center;min-height:26px;font-weight:500}
+.voice-form{display:flex;gap:10px;margin:16px 0}
+.voice-examples{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.voice-examples .chip{cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px;line-height:20px;padding:5px 10px}
+.voice-examples .chip:hover{border-color:var(--ink)}
+
+@media (max-width:760px){.toolbar .voice-field{flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){.voice-mic[data-on="true"],.voice-orb[data-on="true"] .voice-orb-icon{animation:none}}
