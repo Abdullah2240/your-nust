@@ -71,7 +71,7 @@ export default function LostFoundCreate() {
 
   return (
     <>
-      <PageHead
+      <PageHead place="court" low
         title="Post a listing"
         subtitle="Verified members only. Your listing goes live as soon as you post it."
       />
@@ -89,7 +89,7 @@ export default function LostFoundCreate() {
           </div>
           <Field label="Item" error={fields.itemName}>
             {(id) => (
-              <Input id={id} value={form.itemName} onChange={set('itemName')} placeholder="Black Casio calculator" invalid={!!fields.itemName} maxLength={80} />
+              <Input id={id} voice value={form.itemName} onChange={set('itemName')} placeholder="Black Casio calculator" invalid={!!fields.itemName} maxLength={80} />
             )}
           </Field>
           <Field label="Description" error={fields.description}>
@@ -99,7 +99,7 @@ export default function LostFoundCreate() {
           </Field>
           <div className="grid2">
             <Field label="Where" error={fields.location}>
-              {(id) => <Input id={id} value={form.location} onChange={set('location')} placeholder="SEECS library" invalid={!!fields.location} maxLength={120} />}
+              {(id) => <Input id={id} voice value={form.location} onChange={set('location')} placeholder="SEECS library" invalid={!!fields.location} maxLength={120} />}
             </Field>
             <Field label="When" error={fields.date}>
               {(id) => <Input id={id} type="date" max={today()} value={form.date} onChange={set('date')} invalid={!!fields.date} />}

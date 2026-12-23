@@ -1,5 +1,8 @@
 // Shared UI kit. See /dev/ui for every component rendered. Class names come from the prototype CSS.
 import { useId } from 'react';
+import Campus from './campus/Campus.jsx';
+import VoiceField from './VoiceField.jsx';
+import './voice.css';
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -49,8 +52,11 @@ export function Field({ label, hint, error, children, id: givenId, className }) 
   );
 }
 
-export function Input({ className, invalid, ...props }) {
-  return <input className={cx('input', invalid && 'invalid', className)} aria-invalid={invalid || undefined} {...props} />;
+// Search boxes can be spoken into. Add `voice` to give another text field the same mic button.
+export function Input({ className, invalid, voice, ...props }) {
+  const input = <input className={cx('input', invalid && 'invalid', className)} aria-invalid={invalid || undefined} {...props} />;
+  if (!(voice || props.type === 'search') || props.disabled || !props.onChange) return input;
+  return <VoiceField value={props.value} onChange={props.onChange} maxLength={props.maxLength}>{input}</VoiceField>;
 }
 
 export function Select({ className, invalid, options, children, ...props }) {
@@ -64,7 +70,9 @@ export function Select({ className, invalid, options, children, ...props }) {
 }
 
 export function Textarea({ className, invalid, rows = 4, ...props }) {
-  return <textarea rows={rows} className={cx(invalid && 'invalid', className)} aria-invalid={invalid || undefined} {...props} />;
+  const area = <textarea rows={rows} className={cx(invalid && 'invalid', className)} aria-invalid={invalid || undefined} {...props} />;
+  if (props.disabled || !props.onChange) return area;
+  return <VoiceField append value={props.value} onChange={props.onChange} maxLength={props.maxLength}>{area}</VoiceField>;
 }
 
 // options: [{ value, label }]
@@ -108,17 +116,19 @@ export function Spinner({ label = 'Loading' }) {
   );
 }
 
-// Page title band. `actions` usually holds the page's single primary button.
-export function PageHead({ title, subtitle, actions, eyebrow }) {
+// A page's title, below the view of its place on the campus. `actions` usually holds the page's single
+// primary button. `low` keeps the view small on working pages, `toolbar` joins the title to a Toolbar.
+export function PageHead({ title, subtitle, actions, eyebrow, place = 'office', low, toolbar }) {
   return (
-    <div className="pagehead">
+    <div className={cx('pagehead', low && 'low', toolbar && 'with-toolbar')}>
+      <Campus place={place} />
       <div className="wrap">
-        <div>
+        <div className="sheet-title">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1>{title}</h1>
           {subtitle && <p className="meta">{subtitle}</p>}
+          {actions && <div className="actions">{actions}</div>}
         </div>
-        {actions && <div className="actions">{actions}</div>}
       </div>
     </div>
   );

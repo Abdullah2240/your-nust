@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Icon from './Icon.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from '../modules/notifications/NotificationBell.jsx';
+
+// Only fetched when the microphone is pressed.
+const VoiceAssistant = lazy(() => import('./VoiceAssistant.jsx'));
 
 const LINKS = [
   { to: '/cafeterias', label: 'Cafeterias' },
@@ -13,7 +16,7 @@ const LINKS = [
 ];
 
 function UserMenu() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isReviewer, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const navigate = useNavigate();
@@ -45,7 +48,7 @@ function UserMenu() {
           <button role="menuitem" onClick={() => go('/me/posts')}>My posts</button>
           <button role="menuitem" onClick={() => go('/me/requests')}>My requests</button>
           <button role="menuitem" onClick={() => go('/notifications')}>Notifications</button>
-          {isAdmin && <button role="menuitem" onClick={() => go('/admin')}>Admin panel</button>}
+          {isReviewer && <button role="menuitem" onClick={() => go('/admin')}>Admin panel</button>}
           <button role="menuitem" onClick={async () => { setOpen(false); await signOut(); navigate('/'); }}>Sign out</button>
         </div>
       )}
@@ -56,6 +59,7 @@ function UserMenu() {
 export default function Nav() {
   const { isSignedIn, loading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const location = useLocation();
 
   useEffect(() => {
@@ -72,6 +76,7 @@ export default function Nav() {
           ))}
         </div>
         <div className="nav-right">
+          <button type="button" className="ghost sq" aria-label="Ask by voice" onClick={() => setAsking(true)}><Icon name="mic" /></button>
           <ThemeToggle />
           {isSignedIn && <NotificationBell />}
           {!loading && (isSignedIn ? <UserMenu /> : <Link className="ghost" to="/signin">Sign in</Link>)}
@@ -80,6 +85,7 @@ export default function Nav() {
           </button>
         </div>
       </div>
+      {asking && <Suspense fallback={null}><VoiceAssistant onClose={() => setAsking(false)} /></Suspense>}
     </nav>
   );
 }

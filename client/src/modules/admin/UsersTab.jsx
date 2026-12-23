@@ -2,10 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import { api } from '../../lib/api.js';
 import { formatDate } from '../../lib/format.js';
-import { Button, EmptyState, ErrorState, Input, Spinner, StatusDot } from '../../components/ui.jsx';
+import { Button, EmptyState, ErrorState, Input, Select, Spinner, StatusDot } from '../../components/ui.jsx';
 import Modal from '../../components/Modal.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import { useToast } from '../../components/Toast.jsx';
+
+const ROLES = [{ value: 'member', label: 'Member' }, { value: 'reviewer', label: 'Reviewer' }, { value: 'admin', label: 'Admin' }];
+const ROLE_TEXT = {
+  member: 'They keep their account and posts, but lose access to the admin panel.',
+  reviewer: 'Reviewers can approve projects and handle reported posts. They cannot edit menus, approve rides or manage users.',
+  admin: 'Admins can edit cafeteria menus, approve posts, remove reported content and manage users.',
+};
+const ROLE_NAME = { member: 'a member', reviewer: 'a reviewer', admin: 'an admin' };
 
 export default function UsersTab() {
   const { user: me } = useAuth();
@@ -36,7 +44,7 @@ export default function UsersTab() {
     setBusy(true);
     try {
       await api.patch(`/admin/users/${confirm.user.id}/role`, { role: confirm.role });
-      toast(confirm.role === 'admin' ? `${confirm.user.name} is now an admin.` : `${confirm.user.name} is now a member.`);
+      toast(`${confirm.user.name} is now ${ROLE_NAME[confirm.role]}.`);
       setConfirm(null);
       load();
     } catch (err) {
@@ -74,12 +82,7 @@ export default function UsersTab() {
                       {u.id === me.id ? (
                         <span className="meta">Admin (you)</span>
                       ) : (
-                        <Button
-                          variant="tertiary"
-                          onClick={() => setConfirm({ user: u, role: u.role === 'admin' ? 'member' : 'admin' })}
-                        >
-                          {u.role === 'admin' ? 'Admin · remove' : 'Make admin'}
-                        </Button>
+                        <Select aria-label={`Role for ${u.name}`} value={u.role} options={ROLES} onChange={(e) => setConfirm({ user: u, role: e.target.value })} />
                       )}
                     </td>
                   </tr>
@@ -93,18 +96,16 @@ export default function UsersTab() {
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm?.role === 'admin' ? `Make ${confirm?.user.name} an admin?` : `Remove ${confirm?.user.name}'s admin role?`}
+        title={`Make ${confirm?.user.name} ${ROLE_NAME[confirm?.role]}?`}
         footer={
           <>
             <Button variant="tertiary" onClick={() => setConfirm(null)}>Cancel</Button>
-            <Button variant="primary" disabled={busy} onClick={changeRole}>{confirm?.role === 'admin' ? 'Make admin' : 'Remove admin role'}</Button>
+            <Button variant="primary" disabled={busy} onClick={changeRole}>Change role</Button>
           </>
         }
       >
         <p className="muted">
-          {confirm?.role === 'admin'
-            ? 'Admins can edit cafeteria menus, approve posts, remove reported content and manage users.'
-            : 'They keep their account and posts, but lose access to the admin panel.'}
+          {ROLE_TEXT[confirm?.role]}
         </p>
       </Modal>
     </div>

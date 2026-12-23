@@ -8,7 +8,7 @@ export default function MyPosts() {
 
   return (
     <>
-      <PageHead title="My posts" subtitle="Everything you've posted, with its status." />
+      <PageHead low title="My posts" subtitle="Everything you've posted, with its status." />
       <div className="wrap body">
         {myPostsTabs.length === 0 ? (
           <EmptyState title="Your posts will appear here." />

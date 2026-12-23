@@ -19,7 +19,7 @@ export default function LostItemCard({ item }) {
         <div className="thumb">
           {item.imageUrl
             ? <img src={item.imageUrl} alt="" />
-            : <Icon name={CATEGORY_ICON[item.category] || 'lost'} />}
+            : <span className={`map-pin ${item.type === 'Found' ? 'found' : ''}`}><Icon name={CATEGORY_ICON[item.category] || 'lost'} /></span>}
         </div>
         <div className="card-body">
           <h2 className="h3">{item.itemName}</h2>

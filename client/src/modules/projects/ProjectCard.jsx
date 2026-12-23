@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext.jsx';
+import Seats from './Seats.jsx';
 import { Button, Card, Chip, StatusDot } from '../../components/ui.jsx';
 
 export default function ProjectCard({ project, onInterest }) {
@@ -12,10 +13,11 @@ export default function ProjectCard({ project, onInterest }) {
         <StatusDot status={project.status} />
       </div>
       <p className="meta clamp3" style={{ fontSize: 15, lineHeight: '24px' }}>{project.description}</p>
+      <div className="row">{project.skills.map((s) => <Chip key={s}>{s}</Chip>)}</div>
       <div className="card-foot">
         <div className="row">
-          {project.skills.map((s) => <Chip key={s}>{s}</Chip>)}
-          <span className="meta"><span className="mono">{project.currentMembers}/{project.teamSize}</span> members · {project.department}</span>
+          <Seats taken={project.currentMembers} total={project.teamSize} />
+          <span className="meta">{Math.max(project.teamSize - project.currentMembers, 0)} free · {project.department}</span>
         </div>
         <div className="actions">
           <Button as={Link} to={`/projects/${project.id}`} variant="tertiary">View</Button>

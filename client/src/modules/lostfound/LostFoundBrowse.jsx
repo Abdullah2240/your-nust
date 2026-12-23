@@ -51,7 +51,7 @@ export default function LostFoundBrowse() {
 
   return (
     <>
-      <PageHead
+      <PageHead place="court" toolbar
         title="Lost & Found"
         subtitle="Things lost and found around the H-12 campus. Listings go live as soon as you post them."
         actions={(

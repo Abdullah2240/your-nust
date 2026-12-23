@@ -50,7 +50,7 @@ export default function ProjectsBrowse() {
 
   return (
     <>
-      <PageHead
+      <PageHead place="school"
         title="Projects"
         subtitle="Find teammates by skill. New posts are checked by an admin before they appear."
         actions={<Button variant="primary" onClick={() => gate('post a project', () => navigate('/projects/new'))}>Post a project</Button>}

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { PlacePage } from '../../components/campus/Campus.jsx';
 import { Button, EmptyState, PageHead } from '../../components/ui.jsx';
 
 export function About() {
@@ -19,6 +20,7 @@ export function About() {
         </ul>
         <h2>Who built it</h2>
         <p>Saniya Hassan, Sheikh Abdullah bin Zahid and Anosh Javed Mughal (BESE-15A), for CS344 Web Engineering.</p>
+        <p>This is a student project. It is not an official NUST website.</p>
       </div>
     </>
   );
@@ -58,10 +60,10 @@ export function Safety() {
 
 export function NotFound() {
   return (
-    <div className="wrap body">
+    <PlacePage place="above">
       <EmptyState title="We couldn't find that page." titleAs="h1">
         <Button as={Link} to="/" variant="tertiary">Go home</Button>
       </EmptyState>
-    </div>
+    </PlacePage>
   );
 }

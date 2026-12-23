@@ -1,6 +1,6 @@
 # Your NUST
 
-A community platform for the NUST campus: C1–C4 cafeteria menus and prices, Lost & Found, project teammates, and carpools around H-12. CS344 Web Engineering end-sem project, BESE-15A.
+A community platform for the NUST campus: C1–C3 cafeteria menus and prices, Lost & Found, project teammates, and carpools around H-12. CS344 Web Engineering end-sem project, BESE-15A.
 
 Built with MongoDB, Express 5, React 19 (Vite) and Node.js.
 
@@ -86,6 +86,13 @@ client/src/styles/       design tokens and styles from the Assignment 2 prototyp
 ```
 
 While `npm run dev` is running, open **http://localhost:5173/dev/ui** to see every shared component.
+
+## Libraries and fonts
+
+- [three.js](https://threejs.org) draws the 3D campus behind every page (`client/src/components/campus`). It loads after the page has drawn. Visitors who ask for reduced motion or less data get a still picture, as do inner pages on phones.
+- Voice uses the browser's own Web Speech API, so there is no extra service or key. Chrome, Edge and Safari can listen; in other browsers the mic buttons are hidden and the assistant takes typed requests. The browser may send speech to its maker's service to turn it into text.
+- Fraunces, Inter and IBM Plex Mono (Open Font License, files from Fontsource) are served from this site, in `client/src/styles/fonts`.
+- The still pictures in `client/public/campus` are rendered from the same 3D scene.
 
 ## Putting it online
 

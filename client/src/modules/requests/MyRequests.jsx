@@ -111,7 +111,7 @@ function RequestsView({ side, setParams }) {
 
   return (
     <>
-      <PageHead title="My requests" subtitle="Requests on your posts, and requests you sent." />
+      <PageHead low title="My requests" subtitle="Requests on your posts, and requests you sent." />
       <div className="wrap body">
         <div className="req-tabs">
           <Segmented

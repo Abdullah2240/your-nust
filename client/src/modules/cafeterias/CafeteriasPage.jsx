@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../../lib/api.js';
 import { CAFETERIAS, FOOD_CATEGORIES } from '../../lib/constants.js';
-import { formatDate } from '../../lib/format.js';
+import { formatDate, formatRs } from '../../lib/format.js';
 import Pagination from '../../components/Pagination.jsx';
 import { EmptyState, ErrorState, Input, PageHead, Segmented, Select, Spinner, Toolbar } from '../../components/ui.jsx';
 import { useApi } from '../requests/useApi.js';
@@ -54,6 +54,12 @@ export default function CafeteriasPage() {
     setParams(next, { replace: true });
   };
 
+  // A spoken search can set its own limit, such as "under 250", which is not one of the ranges.
+  const [, customMax] = price.match(/^0-(\d+)$/) ?? [];
+  const priceOptions = customMax && !PRICE_RANGES.some((r) => r.value === price)
+    ? [...PRICE_RANGES, { value: price, label: `Up to Rs ${customMax}` }]
+    : PRICE_RANGES;
+
   const [minPrice, maxPrice] = price ? price.split('-') : [];
   const items = useApi(
     () => api.get('/cafeterias/items', { cafeteria: caf, q, category, minPrice, maxPrice, sort }),
@@ -74,7 +80,7 @@ export default function CafeteriasPage() {
 
   return (
     <>
-      <PageHead title="Cafeterias" subtitle="Menus and prices across C1 to C3, updated by the cafeteria admin." />
+      <PageHead place="cafe" toolbar title="Cafeterias" subtitle="Menus and prices across C1 to C3, updated by the cafeteria admin." />
       <Toolbar>
         <Segmented
           label="Cafeteria"
@@ -89,7 +95,7 @@ export default function CafeteriasPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <Select aria-label="Price range" value={price} onChange={(e) => update({ price: e.target.value })} options={PRICE_RANGES} />
+        <Select aria-label="Price range" value={price} onChange={(e) => update({ price: e.target.value })} options={priceOptions} />
         <Select
           aria-label="Category"
           value={category}
@@ -99,6 +105,17 @@ export default function CafeteriasPage() {
         <Select aria-label="Sort" value={sort} onChange={(e) => update({ sort: e.target.value })} options={SORTS} />
       </Toolbar>
       <div className="wrap body">
+        {summary.data && (
+          <div className="counters">
+            {summary.data.map((s) => (
+              <button key={s.cafeteria} type="button" className="counter" aria-pressed={caf === s.cafeteria} onClick={() => update({ caf: caf === s.cafeteria ? '' : s.cafeteria })}>
+                <span className="counter-name">{s.cafeteria}</span>
+                <span className="meta">{s.itemCount} dishes</span>
+                {s.cheapest && <span className="counter-low">{s.cheapest.name}<b className="mono">{formatRs(s.cheapest.price)}</b></span>}
+              </button>
+            ))}
+          </div>
+        )}
         {items.loading && !items.data && <Spinner label="Loading menus" />}
         {items.error && <ErrorState error={items.error} onRetry={items.reload} />}
         {items.data && items.data.length === 0 && (
