@@ -14,7 +14,7 @@ export default function App() {
         <BrowserRouter>
           <AuthPromptProvider>
             <Layout>
-              <Suspense fallback={<Spinner />}>
+              <Suspense fallback={<div className="page-loading"><Spinner /></div>}>
                 <Routes>
                   {routes.map((r) => <Route key={r.path} path={r.path} element={r.element} />)}
                 </Routes>
