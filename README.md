@@ -23,7 +23,7 @@ Live at https://yournust.duckdns.org. Light and dark mode, a 3D campus behind ev
 | Sign up, sign in, verify email, forgot and reset password | Everyone | Sign-up is limited to the email domains an admin allows. Sign-in attempts are rate limited |
 | About and Safety (`/about`, `/safety`) | Everyone | What the site is, and safety guidelines for meeting people |
 
-Emails and phone numbers never appear in lists or detail pages. Members see each other's contact details only after a request is accepted.
+Members' emails and phone numbers do not appear in listings or on post pages. They are shared only after a request is accepted. Admins can see emails in Users and roles.
 
 ## Admin and reviewer
 
