@@ -16,7 +16,7 @@ Live at https://yournust.duckdns.org. Light and dark mode, a 3D campus behind ev
 | Cafeterias (`/cafeterias`) | Everyone | C1 to C3 menus and prices. Filter by cafeteria, category and price range, search by dish name, sort by price. 30 dishes per page. Shows when prices were last updated |
 | Lost & Found (`/lost-found`) | Browse: everyone. Post: verified members | Post a lost or found item with a photo, search and filter, mark it resolved, delete your own post, report a post |
 | Projects (`/projects`) | Browse: everyone. Post and join: verified members | Find teammates by skill, school, status and team size. New posts wait for approval. Ask to join a project, and the owner accepts or declines. Contact details are shared only after acceptance |
-| Carpool (`/carpool`) | Verified members | Offer or request one-off and recurring rides, with seats counting down as riders are accepted. New offers wait for approval |
+| Carpool (`/carpool`) | Verified members | Offer or request one-off and recurring rides, with seats counting down as riders are accepted. One-off rides go live at once; recurring rides wait for approval |
 | My requests (`/me/requests`) | Verified members | Requests you sent and received, accept, decline or withdraw |
 | My posts and Profile (`/me/posts`, `/me/profile`) | Signed-in members | Your listings, and your name, department, batch, skills and phone number |
 | Notifications (`/notifications`) | Signed-in members | Updates on your requests, approvals and reports, with an unread count |
@@ -37,7 +37,7 @@ The Admin panel is at `/admin` and appears in the menu for admins and reviewers.
 | Reports | Review reported posts and either remove the post or dismiss the report |
 | Cafeteria menus | Add, edit and delete dishes, set prices and categories |
 | Project approvals | Approve or reject new projects before they go public |
-| Ride approvals | Approve or reject new carpool offers |
+| Ride approvals | Approve or reject recurring rides before they go public |
 | Users and roles | Search members and set each one to member, reviewer or admin. You cannot remove your own admin role, and the site always keeps at least one admin |
 | Email domains | Choose which email domains can sign up |
 
