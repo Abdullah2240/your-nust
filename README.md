@@ -6,6 +6,45 @@ Built with MongoDB, Express 5, React 19 (Vite) and Node.js.
 
 The Assignment 3 report (Website Implementation) is in [docs/Assignment-3-Report.pdf](docs/Assignment-3-Report.pdf), with an editable Word copy in [docs/Assignment-3-Report.docx](docs/Assignment-3-Report.docx).
 
+## What the site has
+
+Live at https://yournust.duckdns.org. Light and dark mode, a 3D campus behind every page, and a voice assistant (see [Libraries and fonts](#libraries-and-fonts)).
+
+| Page | Who can use it | What it does |
+|---|---|---|
+| Home (`/`) | Everyone | Search a dish, the cheapest meal, and the latest open Lost & Found posts, projects and (for verified members) rides, with shortcuts to each section |
+| Cafeterias (`/cafeterias`) | Everyone | C1 to C3 menus and prices. Filter by cafeteria, category and price range, search by dish name, sort by price. 30 dishes per page. Shows when prices were last updated |
+| Lost & Found (`/lost-found`) | Browse: everyone. Post: verified members | Post a lost or found item with a photo, search and filter, mark it resolved, delete your own post, report a post |
+| Projects (`/projects`) | Browse: everyone. Post and join: verified members | Find teammates by skill, school, status and team size. New posts wait for approval. Ask to join a project, and the owner accepts or declines. Contact details are shared only after acceptance |
+| Carpool (`/carpool`) | Verified members | Offer or request one-off and recurring rides, with seats counting down as riders are accepted. New offers wait for approval |
+| My requests (`/me/requests`) | Verified members | Requests you sent and received, accept, decline or withdraw |
+| My posts and Profile (`/me/posts`, `/me/profile`) | Signed-in members | Your listings, and your name, department, batch, skills and phone number |
+| Notifications (`/notifications`) | Signed-in members | Updates on your requests, approvals and reports, with an unread count |
+| Sign up, sign in, verify email, forgot and reset password | Everyone | Sign-up is limited to the email domains an admin allows. Sign-in attempts are rate limited |
+| About and Safety (`/about`, `/safety`) | Everyone | What the site is, and safety guidelines for meeting people |
+
+Emails and phone numbers never appear in lists or detail pages. Members see each other's contact details only after a request is accepted.
+
+## Admin and reviewer
+
+The Admin panel is at `/admin` and appears in the menu for admins and reviewers.
+
+**Admin** can use every section:
+
+| Section | What an admin does there |
+|---|---|
+| Dashboard | See what is waiting for review (approvals and open reports) and the site totals, each linking to its section |
+| Reports | Review reported posts and either remove the post or dismiss the report |
+| Cafeteria menus | Add, edit and delete dishes, set prices and categories |
+| Project approvals | Approve or reject new projects before they go public |
+| Ride approvals | Approve or reject new carpool offers |
+| Users and roles | Search members and set each one to member, reviewer or admin. You cannot remove your own admin role, and the site always keeps at least one admin |
+| Email domains | Choose which email domains can sign up |
+
+**Reviewer** is a smaller role that sees only Project approvals and Reports.
+
+**Getting the first admin.** Nobody is an admin by default on the live site, and the test accounts below exist only in a local database. Sign up and verify your email like any member. The first admin is then set in the database. After that, admins promote others from Users and roles.
+
 ## Run it locally
 
 You need **Node.js 20 or newer** and **Git**. You don't need to install MongoDB.
@@ -29,7 +68,7 @@ The first `npm run dev` downloads a local MongoDB (about 300 MB), so it can take
 
 ### Test accounts
 
-All four use the password `Password123!`.
+These exist only in your local database after `npm run seed`, not on the live site. All four use the password `Password123!`.
 
 | Email | What it is |
 |---|---|
@@ -96,7 +135,13 @@ While `npm run dev` is running, open **http://localhost:5173/dev/ui** to see eve
 
 ## Putting it online
 
-The site is deployed on AWS: three services in Docker containers on EC2 (core, campus and matching, all from this one codebase), MongoDB Atlas for data, S3 and CloudFront for images, and SES for email. [docs/AWS.md](docs/AWS.md) lists the environment variables.
+The site is deployed on AWS: three services in Docker containers on EC2 (core, campus and matching, all from this one codebase) behind Nginx, MongoDB Atlas for data, S3 and CloudFront for images, and SMTP through a project Gmail account for email.
+
+- [deployment/README.md](deployment/README.md) is the deployment guide, with the compose file and Nginx config.
+- [docs/AWS.md](docs/AWS.md) lists the environment variables.
+- [docs/RUNBOOK.md](docs/RUNBOOK.md) covers running, releasing and rolling back. [docs/INCIDENT_LOG.md](docs/INCIDENT_LOG.md) and [docs/TEARDOWN.md](docs/TEARDOWN.md) cover problems and shutdown.
+
+Never run `npm run seed` against the live database: it empties it first.
 
 ## Team workflow
 
