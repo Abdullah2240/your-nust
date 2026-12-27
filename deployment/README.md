@@ -75,7 +75,28 @@ docker compose --env-file .env -f docker-compose.prod.yml up -d --no-recreate --
 
 After editing `.env`, use `up -d`, not `restart`: a restart keeps the old values.
 
-## Releasing and rolling back
+## Automatic deploy
+
+`.github/workflows/deploy.yml` can put `main` on the server after CI passes. **It is off until the repository variable `DEPLOY_ENABLED` is `true`.**
+
+GitHub signs in to AWS with a short-lived token, so no AWS key or SSH key is stored on GitHub and port 22 stays closed. Its role may run only one thing on the server: the SSM document `your-nust-deploy`, which runs `scripts/deploy.sh` for a commit that is on `main`. The script:
+
+1. Runs `~/backup.sh` and stops if the restore test does not pass.
+2. Checks out the commit, copies the compose file and Nginx config from it, and rebuilds.
+3. Checks one path on each of `core`, `campus` and `matching`.
+4. Puts the previous code, compose file and Nginx config back if the new version is not healthy.
+
+It does nothing if a newer version is already live, and it stops if someone has edited the code on the server.
+
+One-time setup, by someone with AWS access:
+
+1. In IAM, add the identity provider `https://token.actions.githubusercontent.com` with audience `sts.amazonaws.com`.
+2. Create a role from `iam/github-deploy-trust.json` and `iam/github-deploy-policy.json`, with the account and instance IDs filled in.
+3. Create the SSM document: `aws ssm create-document --region ap-south-1 --name your-nust-deploy --document-type Command --content file://ssm/deploy-document.json`.
+4. In the GitHub repository settings, add the variables `AWS_DEPLOY_ROLE_ARN` and `DEPLOY_INSTANCE_ID`.
+5. Set `DEPLOY_ENABLED` to `true`. Set it to anything else to turn automatic deploys off.
+
+## Releasing and rolling back by hand
 
 1. Run the backup script and wait for `RESTORE TEST PASSED`.
 2. Pull the code: `git -C ../app fetch origin main && git -C ../app merge --ff-only origin/main`.

@@ -183,7 +183,7 @@ proves the backup is usable, not merely present.
 
 ## 6. Releasing and rolling back
 
-Nothing is automatic; CI only runs tests and a build.
+CI runs tests and a build. Automatic deploy exists but is off unless the repository variable `DEPLOY_ENABLED` is `true` (see [`deployment/README.md`](../deployment/README.md)). The steps below are the release by hand.
 
 **Release:**
 
