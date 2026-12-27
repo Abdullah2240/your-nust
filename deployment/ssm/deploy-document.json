@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Deploy one commit of the your-nust main branch. The only thing GitHub Actions may run on the server.",
+  "parameters": {
+    "CommitSha": {
+      "type": "String",
+      "description": "Full commit sha on main",
+      "allowedPattern": "^[0-9a-f]{40}$"
+    }
+  },
+  "mainSteps": [
+    {
+      "action": "aws:runShellScript",
+      "name": "deploy",
+      "inputs": {
+        "timeoutSeconds": "1200",
+        "runCommand": [
+          "set -eu",
+          "app=/home/ubuntu/your-nust/app",
+          "sudo -H -u ubuntu git -C \"$app\" fetch -q origin main",
+          "sudo -H -u ubuntu git -C \"$app\" merge-base --is-ancestor {{ CommitSha }} origin/main",
+          "script=$(mktemp)",
+          "trap 'rm -f \"$script\"' EXIT",
+          "sudo -H -u ubuntu git -C \"$app\" show {{ CommitSha }}:deployment/scripts/deploy.sh > \"$script\"",
+          "bash \"$script\" {{ CommitSha }}"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+name: Deploy
+
+# Puts main on the live site after CI passes. GitHub signs in to AWS with a short-lived token (OIDC),
+# so no AWS key or SSH key is stored here. Off until the repository variable DEPLOY_ENABLED is "true".
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Only a passing CI run of a push to main, or a manual run on main. Never a pull request.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      INSTANCE: ${{ vars.DEPLOY_INSTANCE_ID }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Deploy on the server
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name your-nust-deploy \
+            --parameters "CommitSha=$SHA" --query Command.CommandId --output text)
+          status=Pending
+          for _ in $(seq 1 130); do
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          echo "Result: $status"
+          [ "$status" = Success ]
+
+      - name: Check the live site
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://yournust.duckdns.org/api/health
